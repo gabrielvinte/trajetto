@@ -899,6 +899,7 @@ def delete_student(student_id):
     except Exception as e:
         print(f"❌ Erro no DELETE /api/students: {e}")
         return jsonify({'success': False, 'message': str(e)}), 500
+
 @app.route('/api/relatorio', methods=['GET'])
 def get_relatorio():
     """Retorna métricas para o relatório"""
@@ -916,18 +917,14 @@ def get_relatorio():
                 'status': []
             }), 200
         
-        # Inicialização das variáveis para contagem
+       # Inicialização das variáveis para contagem
         total_alunos = len(students)
         mercado_trabalho = 0
         com_impacto = 0
         areas_count = {}
         empresas_count = {}
-        niveis_count = {}  
-        skills_count = {}  
-        
-        # 👇 NOVO: Variáveis para o cálculo de tempo de inserção
-        total_tempo_insercao = 0 
-        alunos_com_dados_de_tempo = 0 
+        niveis_count = {}  # <- NOVO
+        skills_count = {}  # <- NOVO
         
         for student in students:
             content = student.get('extracted_content', {})
@@ -952,31 +949,20 @@ def get_relatorio():
             if empresa and empresa.lower() != 'não encontrado':
                 empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
 
-            # Conta senioridade 
+            # Conta senioridade (NOVO)
             nivel = content.get('nivel_carreira', 'Não Identificado')
             niveis_count[nivel] = niveis_count.get(nivel, 0) + 1
             
-            # Conta Skills 
+            # Conta Skills (NOVO)
             skills = content.get('skills_detectadas', [])
             for skill in skills:
                 skills_count[skill] = skills_count.get(skill, 0) + 1
-
-            # 👇 NOVO: Soma o tempo de inserção e conta quantos alunos têm essa informação
-            tempo = content.get('tempo_insercao_anos')
-            if tempo is not None:
-                total_tempo_insercao += tempo
-                alunos_com_dados_de_tempo += 1
         
         # Prepara dados para gráficos
         areas_sorted = sorted(areas_count.items(), key=lambda x: x[1], reverse=True)
         empresas_sorted = sorted(empresas_count.items(), key=lambda x: x[1], reverse=True)[:10]
-        niveis_sorted = sorted(niveis_count.items(), key=lambda x: x[1], reverse=True)
-        skills_sorted = sorted(skills_count.items(), key=lambda x: x[1], reverse=True)[:15] 
-        
-        # 👇 NOVO: Calcula a média de anos para inserção no mercado
-        media_anos_insercao = 0
-        if alunos_com_dados_de_tempo > 0:
-            media_anos_insercao = round(total_tempo_insercao / alunos_com_dados_de_tempo, 1)
+        niveis_sorted = sorted(niveis_count.items(), key=lambda x: x[1], reverse=True) # Ordena do maior pro menor
+        skills_sorted = sorted(skills_count.items(), key=lambda x: x[1], reverse=True)[:15] # Top 15 skills para não quebrar o layout do gráfico
         
         return jsonify({
             'success': True,
@@ -985,16 +971,11 @@ def get_relatorio():
             'mercado_percent': round((mercado_trabalho / total_alunos * 100) if total_alunos > 0 else 0),
             'com_impacto': com_impacto,
             'impacto_percent': round((com_impacto / total_alunos * 100) if total_alunos > 0 else 0),
-            
-            # 👇 NOVO: Retorna os dados de tempo no JSON
-            'media_anos_insercao': media_anos_insercao,
-            'alunos_analisados_tempo': alunos_com_dados_de_tempo,
-            
             'total_areas': len(areas_count),
             'areas': [{'area': a, 'count': c} for a, c in areas_sorted],
             'empresas': [{'empresa': e, 'count': c} for e, c in empresas_sorted],
-            'niveis': [{'nivel': n, 'count': c} for n, c in niveis_sorted], 
-            'skills': [{'skill': s, 'count': c} for s, c in skills_sorted], 
+            'niveis': [{'nivel': n, 'count': c} for n, c in niveis_sorted], # <- NOVO RETORNO
+            'skills': [{'skill': s, 'count': c} for s, c in skills_sorted], # <- NOVO RETORNO
             'status': [
                 {'status': 'No Mercado', 'count': mercado_trabalho},
                 {'status': 'Sem Informação', 'count': total_alunos - mercado_trabalho}
@@ -1006,3 +987,6 @@ def get_relatorio():
         import traceback
         traceback.print_exc()
         return jsonify({'success': False, 'message': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5000)
