@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farejador - Monitor de Impacto Profissional</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gradient-to-br from-purple-600 via-purple-700 to-indigo-900 min-h-screen">
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1 class="title">🔍 Farejador</h1>
+                <p class="subtitle">Monitor de Impacto Profissional - Ex-Alunos</p>
+                <p class="description">Análise de trajetória profissional via redes sociais</p>
+            </div>
+        </header>
+
+        <!-- Navegação com Abas -->
+        <nav class="flex justify-center gap-4 mb-6">
+            <button id="tabAnalise" class="tab-btn active px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
+                📊 Análise
+            </button>
+            <button id="tabAlunos" class="tab-btn px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
+                👥 Alunos
+            </button>
+            <button id="tabRelatorio" class="tab-btn px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
+                📈 Relatório
+            </button>
+        </nav>
+
+        <main class="main-content">
+            <!-- Aba de Análise -->
+            <div id="abAnalise" class="tab-content">
+            <div class="card student-card">
+                <h2>📊 Análise de Ex-Aluno</h2>
+                <form id="studentForm" class="student-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="studentName">Nome do Aluno *</label>
+                            <input 
+                                type="text" 
+                                id="studentName" 
+                                name="student_name" 
+                                placeholder="ex: João Silva"
+                                required
+                            >
+                        </div>
+                        <div class="form-group">
+                            <label for="studentEmail">Email</label>
+                            <input 
+                                type="email" 
+                                id="studentEmail" 
+                                name="student_email" 
+                                placeholder="ex: joao@email.com"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="graduationYear">Ano de Graduação</label>
+                            <input 
+                                type="number" 
+                                id="graduationYear" 
+                                name="graduation_year" 
+                                placeholder="ex: 2020"
+                                min="1980"
+                                max="2026"
+                            >
+                        </div>
+                        <div class="form-group">
+                            <label for="course">Curso/Programa</label>
+                            <input 
+                                type="text" 
+                                id="course" 
+                                name="course" 
+                                placeholder="ex: Engenharia de Software"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label>Redes Sociais para Monitorar *</label>
+                        <div class="networks-container">
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="LinkedIn" class="network-check">
+                                    <span>LinkedIn</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://www.linkedin.com/in/username"
+                                    data-network="LinkedIn"
+                                >
+                            </div>
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="GitHub" class="network-check">
+                                    <span>GitHub</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://github.com/username"
+                                    data-network="GitHub"
+                                >
+                            </div>
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="Twitter" class="network-check">
+                                    <span>Twitter/X</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://twitter.com/username"
+                                    data-network="Twitter"
+                                >
+                            </div>
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="Facebook" class="network-check">
+                                    <span>Facebook</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://facebook.com/username"
+                                    data-network="Facebook"
+                                >
+                            </div>
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="Instagram" class="network-check">
+                                    <span>Instagram</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://instagram.com/username"
+                                    data-network="Instagram"
+                                >
+                            </div>
+                            <div class="network-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="social_networks" value="Portfólio" class="network-check">
+                                    <span>Portfólio/Website</span>
+                                </label>
+                                <input 
+                                    type="url" 
+                                    class="network-url" 
+                                    placeholder="https://seuportfolio.com"
+                                    data-network="Portfólio"
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <span class="btn-text">🚀 Iniciar Análise</span>
+                        <span class="btn-loader" style="display: none;">
+                            <span class="loader"></span>
+                        </span>
+                    </button>
+                </form>
+            </div>
+
+            <div class="card status-card">
+                <h2>📈 Status da Análise</h2>
+                
+                <div class="student-info-box" id="studentInfoBox" style="display: none;">
+                    <h3 id="studentNameDisplay"></h3>
+                    <div class="student-meta">
+                        <span id="courseDisplay"></span>
+                        <span id="yearDisplay"></span>
+                    </div>
+                </div>
+
+                <div class="status-container">
+                    <div class="status-item">
+                        <span class="status-label">Estado:</span>
+                        <span class="status-value" id="statusRunning">Aguardando</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Progresso:</span>
+                        <span class="status-value" id="statusProgress">-</span>
+                    </div>
+                </div>
+
+                <div id="analysisContainer" class="analysis-container" style="display: none;">
+                    <h3>📊 Dados Estruturados</h3>
+                    <div class="data-cards-container" id="dataCardsContainer" style="margin-top: 15px;"></div>
+                    
+                    <div class="action-buttons" style="margin-top: 20px; gap: 10px;">
+                        <button type="button" class="btn btn-success" id="saveBtn" style="display: none;">
+                            💾 Salvar Informações
+                        </button>
+                        <div id="saveStatus" style="display: none; padding: 10px; background: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px; color: #155724;"></div>
+                    </div>
+                </div>
+
+                <div id="errorContainer" class="error-container" style="display: none;">
+                    <h3>⚠️ Erro</h3>
+                    <div class="error-content" id="errorContent"></div>
+                </div>
+
+                <button type="button" class="btn btn-secondary" id="clearBtn" style="margin-top: 1rem;">
+                    Limpar Análise
+                </button>
+            </div>
+            </div>
+
+            <!-- Aba de Alunos -->
+            <div id="abAlunos" class="tab-content hidden">
+                <div class="bg-white rounded-lg shadow-xl p-6">
+                    <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
+                        <h2 class="text-3xl font-bold text-gray-800">👥 Alunos Salvos</h2>
+                        <div class="relative">
+                            <input type="text" id="searchAlunos" placeholder="🔍 Buscar aluno..." 
+                                class="px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none transition w-64">
+                        </div>
+                    </div>
+                    <p class="text-gray-500 mb-4" id="alunosCount">Carregando...</p>
+                    <div id="alunosListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Cards dos alunos serão inseridos aqui via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aba de Relatório -->
+            <div id="abRelatorio" class="tab-content hidden">
+                <div class="bg-white rounded-lg shadow-xl p-6">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">📈 Relatório de Impacto Profissional</h2>
+                    
+                    <!-- Cards de Métricas -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg p-6 text-white shadow-lg">
+                            <p class="text-sm opacity-90">Total de Alunos</p>
+                            <h3 class="text-4xl font-bold mt-2" id="metricTotalAlunos">0</h3>
+                        </div>
+                        
+                        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg p-6 text-white shadow-lg">
+                            <p class="text-sm opacity-90">No Mercado de Trabalho</p>
+                            <h3 class="text-4xl font-bold mt-2" id="metricMercado">0</h3>
+                            <p class="text-xs mt-2 opacity-75" id="metricMercadoPercent">0%</p>
+                        </div>
+                        
+                        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg p-6 text-white shadow-lg">
+                            <p class="text-sm opacity-90">Com Impacto Direto</p>
+                            <h3 class="text-4xl font-bold mt-2" id="metricImpacto">0</h3>
+                            <p class="text-xs mt-2 opacity-75" id="metricImpactoPercent">0%</p>
+                        </div>
+                        
+                        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg p-6 text-white shadow-lg">
+                            <p class="text-sm opacity-90">Áreas de Atuação</p>
+                            <h3 class="text-4xl font-bold mt-2" id="metricAreas">0</h3>
+                        </div>
+                    </div>
+
+                    <!-- Gráficos -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-blue-500">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">📍 Distribuição por Área</h3>
+                            <canvas id="chartAreas"></canvas>
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-green-500">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">🎯 Status Profissional</h3>
+                            <canvas id="chartStatus"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-6">
+                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-purple-500">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">🏢 Top Empresas</h3>
+                            <canvas id="chartEmpresas"></canvas>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnRecarregarRelatorio" class="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition">
+                        🔄 Recarregar Relatório
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2026 Farejador - Monitoramento de Impacto Profissional. Uso exclusivo de dados públicos.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/alunos.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/relatorio.js') }}"></script>
+</body>
+</html>

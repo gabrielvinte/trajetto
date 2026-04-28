@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1776955026896,
+    "student_name": "Yan Campos Garrido",
+    "student_email": "",
+    "graduation_year": "2026",
+    "course": "Sistemas de Informação",
+    "extracted_content": {
+      "cargo": "Desenvolvedor FullStack (Acadêmico)",
+      "certificações": "CI&T Backend Bootcamp (Java/AWS), Java Fundamentals, Git/GitHub (Digital Innovation One)",
+      "conclusões": "O perfil é de um profissional em início de carreira com sólida base técnica e alta capacidade de aprendizado autônomo. Sua evolução demonstra que a formação acadêmica aliada a certificações práticas o posiciona bem para oportunidades de estágio e posições júnior em desenvolvimento de software.",
+      "empresa": "Não encontrado (Atualmente focado em projetos acadêmicos e bootcamps)",
+      "formação": "Bacharelado em Sistemas de Informação - CEST (2023 - 2027)",
+      "histórico": "Atuação em projetos acadêmicos de complexidade crescente, como Sistemas de Gestão de Igrejas (Foco em Banco de Dados e Big Data) e desenvolvimento de jogos em Java. Participação ativa em comunidades de desenvolvimento (GitHub).",
+      "impacto": "A graduação tem sido o pilar para o desenvolvimento técnico de Yan, permitindo o acesso a bootcamps especializados (como o da CI&T) e fornecendo a base teórica para projetos práticos em disciplinas de Banco de Dados Avançados e Big Data, acelerando sua transição para o mercado de desenvolvimento FullStack.",
+      "localização": "São Luís, Maranhão",
+      "nome": "Yan Campos Garrido",
+      "redes_analisadas": "LinkedIn, GitHub",
+      "resumo": "Yan é um acadêmico de Sistemas de Informação com forte inclinação para o desenvolvimento FullStack. Demonstra proatividade através de certificações externas e uma presença ativa no GitHub, onde mantém projetos em diversas linguagens como Java, JavaScript e Python.",
+      "área": "Desenvolvimento de Software (FullStack, Java, Web)"
+    },
+    "networks": [
+      "LinkedIn"
+    ],
+    "network_urls": {
+      "LinkedIn": "https://www.linkedin.com/in/yangarrido/"
+    },
+    "saved_at": "2026-04-23 11:37:06"
+  },
+  {
+    "id": 1777393519755,
+    "student_name": "Felipe Somaycon",
+    "student_email": "",
+    "graduation_year": "2026",
+    "course": "Sistemas de Informação",
+    "extracted_content": {
+      "cargo": "Estagiário de TI",
+      "certificações": "EF SET English Certificate (B1 Intermediate)",
+      "conclusões": "Perfil em ascensão com excelente equilíbrio entre teoria acadêmica e prática técnica. Sua proatividade em projetos de código aberto e pesquisa indica um profissional com alto potencial de especialização em engenharia de software mobile.",
+      "empresa": "CEST (Faculdade Santa Terezinha)",
+      "formação": "Bacharelado em Sistemas de Informação - CEST (Previsão 2027)",
+      "histórico": "Estagiário de TI na CEST (2024-Atual), Bolsista de Iniciação Científica na FAPEMA (2024), Desenvolvedor Full Stack na Centra (2024), Desenvolvedor Flutter na Star Colors (2023)",
+      "impacto": "A graduação em Sistemas de Informação tem sido fundamental para sua inserção no mercado, permitindo o acesso a estágios na própria instituição de ensino e em programas de pesquisa (FAPEMA). A formação acadêmica sustenta sua transição de desenvolvedor autodidata para um profissional com base sólida em algoritmos e arquitetura.",
+      "localização": "São Luís, Maranhão, Brasil",
+      "nivel_carreira": "Estágio",
+      "nome": "Felipe Somaycon",
+      "redes_analisadas": "LinkedIn, GitHub",
+      "resumo": "Desenvolvedor focado em tecnologias mobile (Flutter/Dart) e backend (Java/Spring), com experiência prática em desenvolvimento de aplicativos e sistemas web. Atualmente concilia a graduação com estágio técnico, demonstrando forte inclinação para pesquisa e desenvolvimento.",
+      "skills_detectadas": [
+        "Spring",
+        "Java",
+        "Flutter"
+      ],
+      "área": "Desenvolvimento de Software (Mobile e Full Stack)"
+    },
+    "networks": [
+      "LinkedIn"
+    ],
+    "network_urls": {
+      "LinkedIn": "https://www.linkedin.com/in/somaycon/"
+    },
+    "saved_at": "2026-04-28 13:25:19"
+  },
+  {
+    "id": 1776960261383,
+    "student_name": "Gustavo Santos Leite",
+    "student_email": "",
+    "graduation_year": "2026",
+    "course": "Sistemas de Informação",
+    "extracted_content": {
+      "cargo": "Desenvolvedor Front-End, Diretor Financeiro e Bolsista de Desenvolvimento de Software",
+      "certificações": "CI&T - Backend com Java & AWS (DIO); Aprenda Flutter e Desenvolva Apps para Android e iOS (Udemy)",
+      "conclusões": "Perfil técnico sólido e em rápida ascensão, com forte investimento em educação continuada e participação ativa em projetos institucionais e de liderança.",
+      "empresa": "L.U.M.I.N.A. e Centro Universitário Santa Terezinha (CEST)",
+      "formação": "Bacharelado em Sistemas de Informação no Centro Universitário Santa Terezinha - CEST (2023 - 2027)",
+      "histórico": "Diretor Financeiro na L.U.M.I.N.A. (2025-atual); Bolsista em Desenvolvimento de Software no CEST (2025-atual); Estagiário na COC São Luís (2024)",
+      "impacto": "A graduação em Sistemas de Informação, aliada às bolsas de desenvolvimento, permitiu a Gustavo aplicar tecnologias como PHP e ScriptCase em contextos reais. A formação está servindo como base para sua transição de desenvolvedor front-end para um perfil mais versátil (fullstack) e de liderança organizacional.",
+      "localização": "São Luís, Maranhão, Brasil",
+      "nome": "Gustavo Santos Leite",
+      "redes_analisadas": "LinkedIn",
+      "resumo": "Profissional com foco em desenvolvimento front-end e mobile (Flutter), com experiência em integração de APIs e IA. Atua em cargos de liderança e desenvolvimento técnico simultaneamente, demonstrando proatividade acadêmica e profissional.",
+      "área": "Desenvolvimento de Software (Front-End, Mobile e Fullstack)"
+    },
+    "networks": [
+      "LinkedIn"
+    ],
+    "network_urls": {
+      "LinkedIn": "https://www.linkedin.com/in/gusta-santos/"
+    },
+    "saved_at": "2026-04-23 13:04:21"
+  }
+]
