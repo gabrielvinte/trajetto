@@ -81,44 +81,139 @@ def garantir_chrome_debug():
     raise TimeoutError("Chrome debug não respondeu na porta 9222.")
 
 def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
-    """
-    Analisa o texto extraído do perfil para categorizar skills, senioridade e tempo de inserção.
-    """
-    if not dados: 
+    if not dados:
         return dados
-    
-    # ... [Mantenha o seu código anterior de Skills e Senioridade aqui] ...
-    
-    # ==========================================
-    # NOVO: Cálculo de Tempo de Inserção
-    # ==========================================
-    tempo_insercao = None
-    
-    try:
-        # Tenta extrair apenas o ano de conclusão da graduação (ex: "2023-2027" -> 2027, ou "2023" -> 2023)
-        anos_grad = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_graduacao_str))
-        ano_formacao = int(anos_grad[-1]) if anos_grad else None # Pega o último ano mencionado
-        
-        texto_historico = str(dados.get('histórico', ''))
-        
-        if ano_formacao and texto_historico and texto_historico.lower() != 'não encontrado':
-            # Busca todos os anos mencionados no histórico profissional
-            anos_historico = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', texto_historico)
-            anos_historico = [int(a) for a in anos_historico]
-            
-            if anos_historico:
-                # O ano do primeiro emprego (assumindo que seja o ano mais antigo mencionado no histórico)
-                ano_primeiro_emprego = min(anos_historico)
-                
-                # Se o cara começou a trabalhar antes de formar, o tempo pode ser negativo (estágio antecipado)
-                # Se demorou, será positivo (ex: formou em 2023, trabalhou em 2024 -> 1 ano)
-                tempo_insercao = ano_primeiro_emprego - ano_formacao
-                
-    except Exception as e:
-        print(f"Erro ao calcular tempo de inserção: {e}")
-        pass
 
-    dados['tempo_insercao_anos'] = tempo_insercao
+    texto = " ".join([
+        str(dados.get("cargo", "")),
+        str(dados.get("área", "")),
+        str(dados.get("histórico", "")),
+        str(dados.get("certificações", "")),
+        str(dados.get("resumo", "")),
+        str(dados.get("conclusões", ""))
+    ]).lower()
+
+    # -----------------------------
+    # 1. Senioridade
+    # -----------------------------
+    cargo = str(dados.get("cargo", "")).lower()
+
+    if any(x in cargo for x in ["estagiário", "estagio", "intern"]):
+        nivel = "Estagiário"
+    elif any(x in cargo for x in ["junior", "júnior", "jr"]):
+        nivel = "Júnior"
+    elif any(x in cargo for x in ["pleno", "mid", "analista"]):
+        nivel = "Pleno"
+    elif any(x in cargo for x in ["senior", "sênior", "sr", "lead", "tech lead", "coordenador"]):
+        nivel = "Sênior/Liderança"
+    else:
+        nivel = "Não identificado"
+
+    dados["nivel_carreira"] = nivel
+
+    # -----------------------------
+    # 2. Skills detectadas
+    # -----------------------------
+    skills_base = [
+        "python", "java", "javascript", "typescript", "react", "next.js",
+        "node.js", "nestjs", "express", "html", "css", "tailwind",
+        "sql", "mysql", "postgresql", "mongodb", "firebase",
+        "docker", "aws", "azure", "git", "github", "linux",
+        "figma", "power bi", "excel", "api rest", "spring boot"
+    ]
+
+    skills_detectadas = []
+
+    for skill in skills_base:
+        if skill in texto:
+            skills_detectadas.append(skill)
+
+    dados["skills_detectadas"] = sorted(list(set(skills_detectadas)))
+
+    # -----------------------------
+    # 3. Gap Analysis com grade base
+    # -----------------------------
+    grade_cest_base = [
+        "java", "html", "css", "javascript", "sql", "mysql",
+        "git", "github", "python"
+    ]
+
+    skills_gap = [
+        skill for skill in dados["skills_detectadas"]
+        if skill not in grade_cest_base
+    ]
+
+    dados["skills_gap"] = skills_gap
+
+    # -----------------------------
+    # 4. Time-to-Hire
+    # -----------------------------
+    tempo_insercao_anos = None
+    tempo_insercao_meses = None
+    primeiro_emprego_ano = None
+
+    try:
+        anos_grad = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_graduacao_str))
+        ano_formacao = int(anos_grad[-1]) if anos_grad else None
+
+        anos_historico = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', texto)
+        anos_historico = [int(a) for a in anos_historico]
+
+        if ano_formacao and anos_historico:
+            primeiro_emprego_ano = min(anos_historico)
+            tempo_insercao_anos = primeiro_emprego_ano - ano_formacao
+            tempo_insercao_meses = tempo_insercao_anos * 12
+
+    except Exception as e:
+        print(f"Erro ao calcular Time-to-Hire: {e}")
+
+    dados["primeiro_emprego_ano"] = primeiro_emprego_ano
+    dados["tempo_insercao_anos"] = tempo_insercao_anos
+    dados["tempo_insercao_meses"] = tempo_insercao_meses
+
+    # -----------------------------
+    # 5. Trilha de carreira simples
+    # -----------------------------
+    trilha = []
+
+    if "estagi" in texto:
+        trilha.append("Estagiário")
+    if "suporte" in texto:
+        trilha.append("Suporte")
+    if "junior" in texto or "júnior" in texto or "jr" in texto:
+        trilha.append("Dev Júnior")
+    if "pleno" in texto:
+        trilha.append("Dev Pleno")
+    if "senior" in texto or "sênior" in texto or "lead" in texto:
+        trilha.append("Sênior/Liderança")
+
+    dados["trilha_carreira"] = trilha or [nivel]
+
+    # -----------------------------
+    # 6. Geografia simples
+    # -----------------------------
+    localizacao = str(dados.get("localização", "")).lower()
+
+    if "são luís" in localizacao or "sao luis" in localizacao:
+        dados["regiao_profissional"] = "São Luís/MA"
+    elif "maranhão" in localizacao or "ma" in localizacao:
+        dados["regiao_profissional"] = "Maranhão"
+    elif any(cidade in localizacao for cidade in ["são paulo", "sao paulo", "florianópolis", "florianopolis", "rio de janeiro", "curitiba"]):
+        dados["regiao_profissional"] = "Hub nacional"
+    elif localizacao and localizacao != "não encontrado":
+        dados["regiao_profissional"] = "Outra região"
+    else:
+        dados["regiao_profissional"] = "Não identificado"
+
+    if "remoto" in texto or "home office" in texto or "remote" in texto:
+        dados["regime_trabalho"] = "Home Office"
+    elif "híbrido" in texto or "hybrid" in texto:
+        dados["regime_trabalho"] = "Híbrido"
+    elif "presencial" in texto:
+        dados["regime_trabalho"] = "Presencial"
+    else:
+        dados["regime_trabalho"] = "Não identificado"
+
     return dados
 
 def run_agent_task(task, student_info=None):
@@ -158,6 +253,7 @@ Instruções:
    - Impacto da formação na carreira
    - Resumo profissional
    - Conclusões sobre o perfil
+   
 
 3. Retorne EXATAMENTE neste formato com QUEBRAS DE LINHA entre cada campo (substituindo os valores):
 
@@ -174,6 +270,10 @@ impacto: [valor ou não encontrado]
 redes_analisadas: [LinkedIn,GitHub ou outras]
 resumo: [valor ou não encontrado]
 conclusões: [valor ou não encontrado]
+primeiro_emprego: [valor ou não encontrado]
+ano_primeiro_emprego: [valor ou não encontrado]
+tecnologias: [valor ou não encontrado]
+regime_trabalho: [Home Office, Presencial, Híbrido ou não encontrado]
 FIM_RESULTADO
 
 ⚠️ IMPORTANTE:
@@ -357,19 +457,23 @@ def parse_resultado_analise(section_text):
         import re
         
         info = {
-            "nome": None,
-            "cargo": None,
-            "empresa": None,
-            "localização": None,
-            "área": None,
-            "formação": None,
-            "histórico": None,
-            "certificações": None,
-            "impacto": None,
-            "redes_analisadas": None,
-            "resumo": None,
-            "conclusões": None
-        }
+        "nome": None,
+        "cargo": None,
+        "empresa": None,
+        "localização": None,
+        "área": None,
+        "formação": None,
+        "histórico": None,
+        "certificações": None,
+        "impacto": None,
+        "redes_analisadas": None,
+        "resumo": None,
+        "conclusões": None,
+        "primeiro_emprego": None,
+        "ano_primeiro_emprego": None,
+        "tecnologias": None,
+        "regime_trabalho": None
+    }
         
         # Remove "RESULTADO_ANALISE:" do início
         if section_text.startswith("RESULTADO_ANALISE:"):

@@ -1,23 +1,24 @@
 [
   {
-    "id": 1776955026896,
+    "id": 1777473120313,
     "student_name": "Yan Campos Garrido",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
-      "cargo": "Desenvolvedor FullStack (Acadêmico)",
-      "certificações": "CI&T Backend Bootcamp (Java/AWS), Java Fundamentals, Git/GitHub (Digital Innovation One)",
-      "conclusões": "O perfil é de um profissional em início de carreira com sólida base técnica e alta capacidade de aprendizado autônomo. Sua evolução demonstra que a formação acadêmica aliada a certificações práticas o posiciona bem para oportunidades de estágio e posições júnior em desenvolvimento de software.",
-      "empresa": "Não encontrado (Atualmente focado em projetos acadêmicos e bootcamps)",
-      "formação": "Bacharelado em Sistemas de Informação - CEST (2023 - 2027)",
-      "histórico": "Atuação em projetos acadêmicos de complexidade crescente, como Sistemas de Gestão de Igrejas (Foco em Banco de Dados e Big Data) e desenvolvimento de jogos em Java. Participação ativa em comunidades de desenvolvimento (GitHub).",
-      "impacto": "A graduação tem sido o pilar para o desenvolvimento técnico de Yan, permitindo o acesso a bootcamps especializados (como o da CI&T) e fornecendo a base teórica para projetos práticos em disciplinas de Banco de Dados Avançados e Big Data, acelerando sua transição para o mercado de desenvolvimento FullStack.",
-      "localização": "São Luís, Maranhão",
+      "cargo": "Desenvolvedor FullStack e Pesquisador",
+      "certificações": "Java (DIO), AWS Cloud Practitioner, Spring Boot, Git/GitHub, e Scrum.",
+      "conclusões": "Perfil altamente proativo que combina excelência acadêmica com aplicação prática imediata. Sua atuação como pesquisador e diretor demonstra maturidade profissional precoce e grande potencial de crescimento na área de engenharia de software.",
+      "empresa": "CEST (Faculdade Santa Terezinha) e L.U.M.I.N.A.",
+      "formação": "Bacharelado em Sistemas de Informação, CEST (Previsão 2027)",
+      "histórico": "Pesquisador no CEST (desde out/2023) focado em inovação; Diretor na L.U.M.I.N.A. (desde ago/2024); Desenvolvedor de projetos como Sistema de Gestão de Igreja e Jogos em Java.",
+      "impacto": "A graduação em Sistemas de Informação tem sido o catalisador para sua transição de estudante a profissional ativo, permitindo-lhe ocupar cargos de liderança acadêmica (Diretoria) e pesquisa técnica. A base teórica sustenta sua prática em projetos complexos de banco de dados e desenvolvimento FullStack.",
+      "localização": "São Luís, Maranhão, Brasil",
       "nome": "Yan Campos Garrido",
       "redes_analisadas": "LinkedIn, GitHub",
-      "resumo": "Yan é um acadêmico de Sistemas de Informação com forte inclinação para o desenvolvimento FullStack. Demonstra proatividade através de certificações externas e uma presença ativa no GitHub, onde mantém projetos em diversas linguagens como Java, JavaScript e Python.",
-      "área": "Desenvolvimento de Software (FullStack, Java, Web)"
+      "resumo": "Acadêmico de Sistemas de Informação e Desenvolvedor FullStack com forte inclinação para pesquisa e liderança. Possui um portfólio diversificado no GitHub e certificações sólidas em tecnologias de backend (Java/Spring) e Cloud (AWS).",
+      "tempo_insercao_anos": -3,
+      "área": "Desenvolvimento de Software (Java, JavaScript, Python) e Sistemas de Informação"
     },
     "networks": [
       "LinkedIn"
@@ -25,7 +26,7 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/yangarrido/"
     },
-    "saved_at": "2026-04-23 11:37:06"
+    "saved_at": "2026-04-29 11:32:00"
   },
   {
     "id": 1777393519755,

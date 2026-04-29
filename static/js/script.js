@@ -149,6 +149,60 @@ function createDataCards(data) {
             html += `<div class="data-card info"><h4>🔗 Redes Analisadas</h4><p>${networks.join(', ')}</p></div>`;
         }
     }
+
+    // Tempo de inserção
+if (data.tempo_insercao_meses !== undefined && data.tempo_insercao_meses !== null) {
+    html += `
+    <div class="data-card impact">
+        <h4>⏱️ Time-to-Hire</h4>
+        <p>${data.tempo_insercao_meses} meses</p>
+    </div>`;
+}
+
+// Nível de carreira
+if (data.nivel_carreira) {
+    html += `
+    <div class="data-card career">
+        <h4>📈 Nível</h4>
+        <p>${data.nivel_carreira}</p>
+    </div>`;
+}
+
+// Skills detectadas
+if (data.skills_detectadas && data.skills_detectadas.length > 0) {
+    html += `
+    <div class="data-card skills">
+        <h4>🛠️ Skills</h4>
+        <p>${data.skills_detectadas.join(', ')}</p>
+    </div>`;
+}
+
+// Gap de skills
+if (data.skills_gap && data.skills_gap.length > 0) {
+    html += `
+    <div class="data-card impact">
+        <h4>⚠️ Gap Tecnológico</h4>
+        <p>${data.skills_gap.join(', ')}</p>
+    </div>`;
+}
+
+// Região
+if (data.regiao_profissional) {
+    html += `
+    <div class="data-card location">
+        <h4>🌍 Região</h4>
+        <p>${data.regiao_profissional}</p>
+    </div>`;
+}
+
+// Regime de trabalho
+if (data.regime_trabalho) {
+    html += `
+    <div class="data-card info">
+        <h4>🏠 Regime</h4>
+        <p>${data.regime_trabalho}</p>
+    </div>`;
+}
     
     return html;
 }
