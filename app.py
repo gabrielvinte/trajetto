@@ -81,6 +81,16 @@ def garantir_chrome_debug():
     raise TimeoutError("Chrome debug não respondeu na porta 9222.")
 
 def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
+    """
+    Mantém apenas enriquecimentos úteis para relatório:
+    - Time-to-Hire
+    - Trilha de carreira
+    - Região profissional
+    - Regime de trabalho
+
+    Removido: nivel_carreira, skills_detectadas e skills_gap,
+    porque esses campos estavam repetindo informações já presentes no perfil.
+    """
     if not dados:
         return dados
 
@@ -90,63 +100,13 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
         str(dados.get("histórico", "")),
         str(dados.get("certificações", "")),
         str(dados.get("resumo", "")),
-        str(dados.get("conclusões", ""))
+        str(dados.get("conclusões", "")),
+        str(dados.get("tecnologias", "")),
+        str(dados.get("primeiro_emprego", "")),
     ]).lower()
 
     # -----------------------------
-    # 1. Senioridade
-    # -----------------------------
-    cargo = str(dados.get("cargo", "")).lower()
-
-    if any(x in cargo for x in ["estagiário", "estagio", "intern"]):
-        nivel = "Estagiário"
-    elif any(x in cargo for x in ["junior", "júnior", "jr"]):
-        nivel = "Júnior"
-    elif any(x in cargo for x in ["pleno", "mid", "analista"]):
-        nivel = "Pleno"
-    elif any(x in cargo for x in ["senior", "sênior", "sr", "lead", "tech lead", "coordenador"]):
-        nivel = "Sênior/Liderança"
-    else:
-        nivel = "Não identificado"
-
-    dados["nivel_carreira"] = nivel
-
-    # -----------------------------
-    # 2. Skills detectadas
-    # -----------------------------
-    skills_base = [
-        "python", "java", "javascript", "typescript", "react", "next.js",
-        "node.js", "nestjs", "express", "html", "css", "tailwind",
-        "sql", "mysql", "postgresql", "mongodb", "firebase",
-        "docker", "aws", "azure", "git", "github", "linux",
-        "figma", "power bi", "excel", "api rest", "spring boot"
-    ]
-
-    skills_detectadas = []
-
-    for skill in skills_base:
-        if skill in texto:
-            skills_detectadas.append(skill)
-
-    dados["skills_detectadas"] = sorted(list(set(skills_detectadas)))
-
-    # -----------------------------
-    # 3. Gap Analysis com grade base
-    # -----------------------------
-    grade_cest_base = [
-        "java", "html", "css", "javascript", "sql", "mysql",
-        "git", "github", "python"
-    ]
-
-    skills_gap = [
-        skill for skill in dados["skills_detectadas"]
-        if skill not in grade_cest_base
-    ]
-
-    dados["skills_gap"] = skills_gap
-
-    # -----------------------------
-    # 4. Time-to-Hire
+    # 1. Time-to-Hire
     # -----------------------------
     tempo_insercao_anos = None
     tempo_insercao_meses = None
@@ -156,11 +116,17 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
         anos_grad = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_graduacao_str))
         ano_formacao = int(anos_grad[-1]) if anos_grad else None
 
-        anos_historico = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', texto)
-        anos_historico = [int(a) for a in anos_historico]
+        ano_primeiro_extraido = dados.get("ano_primeiro_emprego")
+        anos_primeiro = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_primeiro_extraido))
 
-        if ano_formacao and anos_historico:
-            primeiro_emprego_ano = min(anos_historico)
+        if anos_primeiro:
+            primeiro_emprego_ano = int(anos_primeiro[-1])
+        else:
+            anos_historico = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', texto)
+            anos_historico = [int(a) for a in anos_historico]
+            primeiro_emprego_ano = min(anos_historico) if anos_historico else None
+
+        if ano_formacao and primeiro_emprego_ano:
             tempo_insercao_anos = primeiro_emprego_ano - ano_formacao
             tempo_insercao_meses = tempo_insercao_anos * 12
 
@@ -172,7 +138,7 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     dados["tempo_insercao_meses"] = tempo_insercao_meses
 
     # -----------------------------
-    # 5. Trilha de carreira simples
+    # 2. Trilha de carreira simples
     # -----------------------------
     trilha = []
 
@@ -187,10 +153,10 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     if "senior" in texto or "sênior" in texto or "lead" in texto:
         trilha.append("Sênior/Liderança")
 
-    dados["trilha_carreira"] = trilha or [nivel]
+    dados["trilha_carreira"] = trilha
 
     # -----------------------------
-    # 6. Geografia simples
+    # 3. Geografia simples
     # -----------------------------
     localizacao = str(dados.get("localização", "")).lower()
 
@@ -212,7 +178,7 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     elif "presencial" in texto:
         dados["regime_trabalho"] = "Presencial"
     else:
-        dados["regime_trabalho"] = "Não identificado"
+        dados["regime_trabalho"] = dados.get("regime_trabalho") or "Não identificado"
 
     return dados
 
@@ -239,23 +205,40 @@ Você é um assistente que analisa perfis profissionais em redes sociais.
 Tarefa:
 {task}
 
-Instruções:
-1. Acesse os perfis fornecidos (LinkedIn, GitHub, etc)
-2. Extraia as seguintes informações se disponíveis:
-   - Nome completo
-   - Cargo/Posição atual
-   - Empresa atual
-   - Localização geográfica
-   - Área de atuação
-   - Formação acadêmica
-   - Experiência profissional anterior
-   - Certificações e qualificações
-   - Impacto da formação na carreira
-   - Resumo profissional
-   - Conclusões sobre o perfil
-   
+REGRA PRINCIPAL:
+Se o usuário forneceu uma URL de rede social, você DEVE acessar essa URL diretamente antes de qualquer busca em buscadores.
+Não pesquise o nome da pessoa no Google, Bing ou outros buscadores antes de testar as URLs fornecidas.
 
-3. Retorne EXATAMENTE neste formato com QUEBRAS DE LINHA entre cada campo (substituindo os valores):
+ORDEM OBRIGATÓRIA:
+1. Abrir cada URL fornecida diretamente no navegador.
+2. Verificar se a página carregou.
+3. Verificar se o perfil parece corresponder ao nome informado.
+4. Extrair as informações públicas disponíveis dessa URL.
+5. Só usar buscador se a URL não carregar, estiver quebrada, pedir login sem mostrar nenhuma informação pública, ou parecer ser de outra pessoa.
+
+AO USAR BUSCADOR:
+- Informe no campo "observações_busca" por que precisou usar buscador.
+- Não misture dados de pessoas diferentes.
+- Se houver dúvida entre perfis parecidos, marque como "não encontrado" em vez de inventar.
+
+Extraia as seguintes informações se disponíveis:
+- Nome completo
+- Cargo/Posição atual
+- Empresa atual
+- Localização geográfica
+- Área de atuação
+- Formação acadêmica
+- Experiência profissional anterior
+- Certificações e qualificações
+- Impacto da formação na carreira
+- Resumo profissional
+- Conclusões sobre o perfil
+- Primeiro emprego identificado
+- Ano do primeiro emprego
+- Tecnologias citadas
+- Regime de trabalho
+
+Retorne EXATAMENTE neste formato com QUEBRAS DE LINHA entre cada campo:
 
 RESULTADO_ANALISE:
 nome: [valor ou não encontrado]
@@ -267,25 +250,21 @@ formação: [valor ou não encontrado]
 histórico: [valor ou não encontrado]
 certificações: [valor ou não encontrado]
 impacto: [valor ou não encontrado]
-redes_analisadas: [LinkedIn,GitHub ou outras]
+redes_analisadas: [LinkedIn, GitHub ou outras]
 resumo: [valor ou não encontrado]
 conclusões: [valor ou não encontrado]
 primeiro_emprego: [valor ou não encontrado]
 ano_primeiro_emprego: [valor ou não encontrado]
 tecnologias: [valor ou não encontrado]
 regime_trabalho: [Home Office, Presencial, Híbrido ou não encontrado]
+observações_busca: [explique se usou buscador ou diga "URLs fornecidas acessadas diretamente"]
 FIM_RESULTADO
 
-⚠️ IMPORTANTE:
-- CADA CAMPO deve estar em uma LINHA SEPARADA
-- Use quebras de linha (\n) entre campos
-- NÃO concatene campos sem quebra de linha
-- NÃO adicione explicações, apenas o resultado no formato acima
-resumo: [valor ou não encontrado]
-conclusões: [valor ou não encontrado]
-FIM_RESULTADO
-
-Não adicione explicações, apenas o resultado no formato acima.
+IMPORTANTE:
+- Cada campo deve estar em uma linha separada.
+- Não concatene campos.
+- Não adicione explicações fora do formato.
+- Não invente dados.
 """
             
             llm = ChatGoogle(model="gemini-flash-latest")
@@ -472,7 +451,8 @@ def parse_resultado_analise(section_text):
         "primeiro_emprego": None,
         "ano_primeiro_emprego": None,
         "tecnologias": None,
-        "regime_trabalho": None
+        "regime_trabalho": None,
+        "observações_busca": None,
     }
         
         # Remove "RESULTADO_ANALISE:" do início
@@ -1027,8 +1007,6 @@ def get_relatorio():
         com_impacto = 0
         areas_count = {}
         empresas_count = {}
-        niveis_count = {}  # <- NOVO
-        skills_count = {}  # <- NOVO
         
         for student in students:
             content = student.get('extracted_content', {})
@@ -1053,20 +1031,10 @@ def get_relatorio():
             if empresa and empresa.lower() != 'não encontrado':
                 empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
 
-            # Conta senioridade (NOVO)
-            nivel = content.get('nivel_carreira', 'Não Identificado')
-            niveis_count[nivel] = niveis_count.get(nivel, 0) + 1
-            
-            # Conta Skills (NOVO)
-            skills = content.get('skills_detectadas', [])
-            for skill in skills:
-                skills_count[skill] = skills_count.get(skill, 0) + 1
         
         # Prepara dados para gráficos
         areas_sorted = sorted(areas_count.items(), key=lambda x: x[1], reverse=True)
         empresas_sorted = sorted(empresas_count.items(), key=lambda x: x[1], reverse=True)[:10]
-        niveis_sorted = sorted(niveis_count.items(), key=lambda x: x[1], reverse=True) # Ordena do maior pro menor
-        skills_sorted = sorted(skills_count.items(), key=lambda x: x[1], reverse=True)[:15] # Top 15 skills para não quebrar o layout do gráfico
         
         return jsonify({
             'success': True,
@@ -1078,8 +1046,6 @@ def get_relatorio():
             'total_areas': len(areas_count),
             'areas': [{'area': a, 'count': c} for a, c in areas_sorted],
             'empresas': [{'empresa': e, 'count': c} for e, c in empresas_sorted],
-            'niveis': [{'nivel': n, 'count': c} for n, c in niveis_sorted], # <- NOVO RETORNO
-            'skills': [{'skill': s, 'count': c} for s, c in skills_sorted], # <- NOVO RETORNO
             'status': [
                 {'status': 'No Mercado', 'count': mercado_trabalho},
                 {'status': 'Sem Informação', 'count': total_alunos - mercado_trabalho}
