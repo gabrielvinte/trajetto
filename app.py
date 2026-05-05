@@ -155,31 +155,6 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
 
     dados["trilha_carreira"] = trilha
 
-    # -----------------------------
-    # 3. Geografia simples
-    # -----------------------------
-    localizacao = str(dados.get("localização", "")).lower()
-
-    if "são luís" in localizacao or "sao luis" in localizacao:
-        dados["regiao_profissional"] = "São Luís/MA"
-    elif "maranhão" in localizacao or "ma" in localizacao:
-        dados["regiao_profissional"] = "Maranhão"
-    elif any(cidade in localizacao for cidade in ["são paulo", "sao paulo", "florianópolis", "florianopolis", "rio de janeiro", "curitiba"]):
-        dados["regiao_profissional"] = "Hub nacional"
-    elif localizacao and localizacao != "não encontrado":
-        dados["regiao_profissional"] = "Outra região"
-    else:
-        dados["regiao_profissional"] = "Não identificado"
-
-    if "remoto" in texto or "home office" in texto or "remote" in texto:
-        dados["regime_trabalho"] = "Home Office"
-    elif "híbrido" in texto or "hybrid" in texto:
-        dados["regime_trabalho"] = "Híbrido"
-    elif "presencial" in texto:
-        dados["regime_trabalho"] = "Presencial"
-    else:
-        dados["regime_trabalho"] = dados.get("regime_trabalho") or "Não identificado"
-
     return dados
 
 def run_agent_task(task, student_info=None):

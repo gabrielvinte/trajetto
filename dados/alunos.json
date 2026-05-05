@@ -63,24 +63,35 @@
     "saved_at": "2026-04-28 13:25:19"
   },
   {
-    "id": 1776960261383,
+    "id": 1778002290037,
     "student_name": "Gustavo Santos Leite",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
-      "cargo": "Desenvolvedor Front-End, Diretor Financeiro e Bolsista de Desenvolvimento de Software",
-      "certificações": "CI&T - Backend com Java & AWS (DIO); Aprenda Flutter e Desenvolva Apps para Android e iOS (Udemy)",
-      "conclusões": "Perfil técnico sólido e em rápida ascensão, com forte investimento em educação continuada e participação ativa em projetos institucionais e de liderança.",
+      "ano_primeiro_emprego": "2023",
+      "cargo": "Diretor financeiro na L.U.M.I.N.A e Bolsista em desenvolvimento de software no CEST",
+      "certificações": "CI&T - Backend com Java & AWS (DIO, 2026); Aprenda Flutter e Desenvolva Apps para Android e IOS (Udemy, 2025)",
+      "conclusões": "Perfil proativo e versátil, com forte engajamento em atividades extracurriculares e acadêmicas que aceleraram sua inserção profissional antes mesmo da conclusão da graduação.",
       "empresa": "L.U.M.I.N.A. e Centro Universitário Santa Terezinha (CEST)",
-      "formação": "Bacharelado em Sistemas de Informação no Centro Universitário Santa Terezinha - CEST (2023 - 2027)",
-      "histórico": "Diretor Financeiro na L.U.M.I.N.A. (2025-atual); Bolsista em Desenvolvimento de Software no CEST (2025-atual); Estagiário na COC São Luís (2024)",
-      "impacto": "A graduação em Sistemas de Informação, aliada às bolsas de desenvolvimento, permitiu a Gustavo aplicar tecnologias como PHP e ScriptCase em contextos reais. A formação está servindo como base para sua transição de desenvolvedor front-end para um perfil mais versátil (fullstack) e de liderança organizacional.",
+      "formação": "Bacharelado em Sistemas de Informação, Centro Universitário Santa Terezinha - CEST (2023 – 2027)",
+      "histórico": "Diretor financeiro na L.U.M.I.N.A (2025-Atual); Bolsista em desenvolvimento de software no CEST (2025-Atual); Estagiário na COC São Luís (2024); Desenvolvedor Full Stack Voluntário no CEST (2024); Desenvolvedor Front-End Voluntário no CEST (2023-2024)",
+      "impacto": "A graduação no CEST foi o catalisador de sua carreira, permitindo o ingresso precoce no mercado através de projetos institucionais (Escritório Escola) e bolsas de desenvolvimento, evoluindo de voluntário a cargos de liderança e especialização técnica em múltiplas stacks.",
       "localização": "São Luís, Maranhão, Brasil",
       "nome": "Gustavo Santos Leite",
+      "observações_busca": "URLs fornecidas acessadas diretamente",
+      "primeiro_emprego": "Desenvolvedor de front-end (Voluntário) no Centro Universitário Santa Terezinha (CEST)",
+      "primeiro_emprego_ano": 2023,
       "redes_analisadas": "LinkedIn",
-      "resumo": "Profissional com foco em desenvolvimento front-end e mobile (Flutter), com experiência em integração de APIs e IA. Atua em cargos de liderança e desenvolvimento técnico simultaneamente, demonstrando proatividade acadêmica e profissional.",
-      "área": "Desenvolvimento de Software (Front-End, Mobile e Fullstack)"
+      "regime_trabalho": "Híbrido (L.U.M.I.N.A) e Presencial (CEST / COC São Luís)",
+      "resumo": "Profissional em formação com sólida base em desenvolvimento mobile (Flutter) e web (PHP/Python), expandindo competências para o Backend (Java/AWS) e assumindo responsabilidades de gestão financeira e liderança em projetos acadêmicos e organizacionais.",
+      "tecnologias": "Flutter, Dart, Java, AWS, Python, Flask, PHP, ScriptCase, Unreal Engine 5, ChatGPT API",
+      "tempo_insercao_anos": -3,
+      "tempo_insercao_meses": -36,
+      "trilha_carreira": [
+        "Estagiário"
+      ],
+      "área": "Desenvolvimento de Software (Front-End e Full-Stack) e Gestão Financeira"
     },
     "networks": [
       "LinkedIn"
@@ -88,6 +99,6 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/gusta-santos/"
     },
-    "saved_at": "2026-04-23 13:04:21"
+    "saved_at": "2026-05-05 14:31:30"
   }
 ]

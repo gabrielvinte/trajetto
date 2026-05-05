@@ -186,15 +186,6 @@ if (data.skills_gap && data.skills_gap.length > 0) {
     </div>`;
 }
 
-// Região
-if (data.regiao_profissional) {
-    html += `
-    <div class="data-card location">
-        <h4>🌍 Região</h4>
-        <p>${data.regiao_profissional}</p>
-    </div>`;
-}
-
 // Regime de trabalho
 if (data.regime_trabalho) {
     html += `
