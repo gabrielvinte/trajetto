@@ -29,28 +29,33 @@
     "saved_at": "2026-04-29 11:32:00"
   },
   {
-    "id": 1777393519755,
+    "id": 1778075297426,
     "student_name": "Felipe Somaycon",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
+      "ano_primeiro_emprego": "2024",
       "cargo": "Estagiário de TI",
       "certificações": "EF SET English Certificate (B1 Intermediate)",
-      "conclusões": "Perfil em ascensão com excelente equilíbrio entre teoria acadêmica e prática técnica. Sua proatividade em projetos de código aberto e pesquisa indica um profissional com alto potencial de especialização em engenharia de software mobile.",
-      "empresa": "CEST (Faculdade Santa Terezinha)",
-      "formação": "Bacharelado em Sistemas de Informação - CEST (Previsão 2027)",
-      "histórico": "Estagiário de TI na CEST (2024-Atual), Bolsista de Iniciação Científica na FAPEMA (2024), Desenvolvedor Full Stack na Centra (2024), Desenvolvedor Flutter na Star Colors (2023)",
-      "impacto": "A graduação em Sistemas de Informação tem sido fundamental para sua inserção no mercado, permitindo o acesso a estágios na própria instituição de ensino e em programas de pesquisa (FAPEMA). A formação acadêmica sustenta sua transição de desenvolvedor autodidata para um profissional com base sólida em algoritmos e arquitetura.",
+      "conclusões": "O perfil de Felipe é marcado por uma forte integração entre academia e mercado. Ele utiliza os recursos e projetos da universidade para validar suas competências técnicas, resultando em uma carreira precoce e diversificada antes mesmo da conclusão do curso.",
+      "empresa": "Centro Universitário Santa Terezinha (CEST)",
+      "formação": "Bacharelado em Sistemas de Informação - Centro Universitário Santa Terezinha (CEST) (2023 - 2027)",
+      "histórico": "Estagiário de TI no CEST (abr/2026 - atual); Aluno Pesquisador na FAPEMA (abr/2025 - abr/2026); Desenvolvedor Full Stack na Centra (jan/2025 - ago/2025); Desenvolvedor Flutter na Star Colors (mar/2024 - ago/2024); Voluntário Desenvolvedor no CEST (2023 - atual).",
+      "impacto": "A graduação no CEST tem sido fundamental, permitindo ao aluno participar de projetos de iniciação científica (FAPEMA) e desenvolvimento interno (SADI, CESAR). Essas experiências acadêmicas práticas funcionaram como portfólio para a conquista de cargos profissionais de Desenvolvedor Flutter e Full Stack em regime integral e remoto, demonstrando que a formação acadêmica foi o motor inicial de sua inserção no mercado de tecnologia.",
       "localização": "São Luís, Maranhão, Brasil",
-      "nivel_carreira": "Estágio",
       "nome": "Felipe Somaycon",
-      "redes_analisadas": "LinkedIn, GitHub",
-      "resumo": "Desenvolvedor focado em tecnologias mobile (Flutter/Dart) e backend (Java/Spring), com experiência prática em desenvolvimento de aplicativos e sistemas web. Atualmente concilia a graduação com estágio técnico, demonstrando forte inclinação para pesquisa e desenvolvimento.",
-      "skills_detectadas": [
-        "Spring",
-        "Java",
-        "Flutter"
+      "observações_busca": "URLs fornecidas acessadas diretamente",
+      "primeiro_emprego": "Desenvolvedor Flutter na Star Colors",
+      "primeiro_emprego_ano": 2024,
+      "redes_analisadas": "LinkedIn",
+      "regime_trabalho": "Presencial",
+      "resumo": "Desenvolvedor focado em tecnologias mobile (Flutter) e backend (Java, Python, Go). Atualmente concilia a graduação em Sistemas de Informação com um estágio em TI, acumulando experiência em arquitetura limpa, desenvolvimento de marketplaces e sistemas de gestão acadêmica.",
+      "tecnologias": "Flutter, Dart, Java, Spring Boot, Python, FastAPI, Next.js, TypeScript, MySQL, Go, Bloc/Cubit, Clean Architecture.",
+      "tempo_insercao_anos": -2,
+      "tempo_insercao_meses": -24,
+      "trilha_carreira": [
+        "Estagiário"
       ],
       "área": "Desenvolvimento de Software (Mobile e Full Stack)"
     },
@@ -60,7 +65,7 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/somaycon/"
     },
-    "saved_at": "2026-04-28 13:25:19"
+    "saved_at": "2026-05-06 10:48:17"
   },
   {
     "id": 1778002290037,
@@ -100,5 +105,44 @@
       "LinkedIn": "https://www.linkedin.com/in/gusta-santos/"
     },
     "saved_at": "2026-05-05 14:31:30"
+  },
+  {
+    "id": 1778072744593,
+    "student_name": "Glaucia maria brito de oliveira",
+    "student_email": "",
+    "graduation_year": "2026",
+    "course": "Sistemas de Informação",
+    "extracted_content": {
+      "ano_primeiro_emprego": "2025",
+      "cargo": "Heading de Social Media, Estagiário de TI e Diretor de Comunicação e Marketing",
+      "certificações": "não encontrado",
+      "conclusões": "O perfil demonstra uma profissional em início de carreira altamente engajada no ecossistema de inovação local, conciliando a formação acadêmica com múltiplas responsabilidades profissionais que integram tecnologia e comunicação.",
+      "empresa": "Kadoo®, APAE de São Luís e L.U.M.I.N.A.",
+      "formação": "Bacharelado em Sistemas de Informação no CEST - Centro Universitário Santa Terezinha (2024 - 2028)",
+      "histórico": "Iniciou a graduação em 2024. Em outubro de 2025, ingressou como Estagiária de TI na APAE de São Luís e como Diretora de Comunicação e Marketing na L.U.M.I.N.A. Em janeiro de 2026, assumiu a posição de Heading de Social Media na Kadoo®.",
+      "impacto": "A graduação em Sistemas de Informação atua como o catalisador de sua carreira, permitindo que ela aplique conhecimentos técnicos de desenvolvimento e lógica em cargos de estágio de TI e liderança em marketing, conectando a teoria acadêmica com a prática de mercado.",
+      "localização": "São Luís, Maranhão, Brasil",
+      "nome": "Glaucia Maria Brito de Oliveira",
+      "observações_busca": "URLs fornecidas acessadas diretamente",
+      "primeiro_emprego": "Estagiário de TI na APAE de São Luís",
+      "primeiro_emprego_ano": 2025,
+      "redes_analisadas": "LinkedIn",
+      "regime_trabalho": "Híbrido e Presencial",
+      "resumo": "Acadêmica de Sistemas de Informação com foco em desenvolvimento de software e soluções práticas. Atua simultaneamente em TI, marketing e gestão de comunicação, demonstrando forte capacidade de adaptação e proatividade.",
+      "tecnologias": "Scriptcase, Canva, Edição de vídeo, Banco de dados, Lógica de programação",
+      "tempo_insercao_anos": -1,
+      "tempo_insercao_meses": -12,
+      "trilha_carreira": [
+        "Estagiário"
+      ],
+      "área": "Sistemas de Informação e Marketing Digital"
+    },
+    "networks": [
+      "LinkedIn"
+    ],
+    "network_urls": {
+      "LinkedIn": "https://www.linkedin.com/in/glaucia-maria-brito-de-oliveira-01b179355/"
+    },
+    "saved_at": "2026-05-06 10:05:44"
   }
 ]
