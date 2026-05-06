@@ -175,28 +175,30 @@ def run_agent_task(task, student_info=None):
             
             # Constrói prompt SIMPLES e direto
             enhanced_task = f"""
-Você é um assistente que analisa perfis profissionais em redes sociais.
+Você é um assistente investigativo que analisa perfis profissionais.
 
 Tarefa:
 {task}
 
 REGRA PRINCIPAL:
-Se o usuário forneceu uma URL de rede social, você DEVE acessar essa URL diretamente antes de qualquer busca em buscadores.
-Não pesquise o nome da pessoa no Google, Bing ou outros buscadores antes de testar as URLs fornecidas.
+Sua análise deve ser profunda. Se o usuário forneceu uma URL de rede social, você DEVE acessá-la primeiro, mas NÃO DEVE parar por aí. Seu objetivo é cruzar os dados da URL primária com informações de outras fontes na web para criar um perfil completo.
 
-ORDEM OBRIGATÓRIA:
-1. Abrir cada URL fornecida diretamente no navegador.
-2. Verificar se a página carregou.
-3. Verificar se o perfil parece corresponder ao nome informado.
-4. Extrair as informações públicas disponíveis dessa URL.
-5. Só usar buscador se a URL não carregar, estiver quebrada, pedir login sem mostrar nenhuma informação pública, ou parecer ser de outra pessoa.
+ORDEM OBRIGATÓRIA DE EXECUÇÃO:
+FASE 1: COLETA PRIMÁRIA
+1. Abra cada URL fornecida diretamente no navegador.
+2. Verifique se o perfil corresponde ao nome informado.
+3. Extraia a base das informações públicas disponíveis (cargo, empresa, formação).
 
-AO USAR BUSCADOR:
-- Informe no campo "observações_busca" por que precisou usar buscador.
-- Não misture dados de pessoas diferentes.
-- Se houver dúvida entre perfis parecidos, marque como "não encontrado" em vez de inventar.
+FASE 2: EXPANSÃO DE CONTEXTO (DEEP DIVE)
+4. OBRIGATÓRIO: Após extrair os dados da URL primária, utilize a ferramenta de busca (Google/Bing) pesquisando pelo "Nome da Pessoa + Empresa Atual" ou "Nome da Pessoa + Área de Atuação".
+5. Busque por links secundários valiosos: GitHub, portfólios pessoais, artigos publicados (Medium/Substack), notícias ou participação em eventos.
+6. Se a URL primária não carregar ou pedir login, pule a FASE 1 e use as buscas da FASE 2 para tentar reconstruir o perfil com dados públicos de outros sites.
 
-Extraia as seguintes informações se disponíveis:
+REGRAS DE EXTRAÇÃO E CRUZAMENTO:
+- Não misture dados de pessoas diferentes. Se houver homônimos, descarte a informação conflitante e marque as observações.
+- Use a Fase 2 principalmente para enriquecer os campos: tecnologias, impacto da formação, projetos paralelos e resumo profissional.
+
+Extraia as seguintes informações combinando todas as fontes encontradas:
 - Nome completo
 - Cargo/Posição atual
 - Empresa atual
@@ -225,21 +227,21 @@ formação: [valor ou não encontrado]
 histórico: [valor ou não encontrado]
 certificações: [valor ou não encontrado]
 impacto: [valor ou não encontrado]
-redes_analisadas: [LinkedIn, GitHub ou outras]
+redes_analisadas: [Liste todas as redes, links e sites visitados nas Fases 1 e 2]
 resumo: [valor ou não encontrado]
 conclusões: [valor ou não encontrado]
 primeiro_emprego: [valor ou não encontrado]
 ano_primeiro_emprego: [valor ou não encontrado]
 tecnologias: [valor ou não encontrado]
 regime_trabalho: [Home Office, Presencial, Híbrido ou não encontrado]
-observações_busca: [explique se usou buscador ou diga "URLs fornecidas acessadas diretamente"]
+observações_busca: [Explique brevemente quais fontes além da URL primária você encontrou e utilizou]
 FIM_RESULTADO
 
 IMPORTANTE:
 - Cada campo deve estar em uma linha separada.
 - Não concatene campos.
 - Não adicione explicações fora do formato.
-- Não invente dados.
+- Não invente dados (alucinação).
 """
             
             llm = ChatGoogle(model="gemini-flash-latest")
