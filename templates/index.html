@@ -1,300 +1,342 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="h-full">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Farejador - Monitor de Impacto Profissional</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <title>Farejador - Analytics Profissional</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head>
-<body class="bg-gradient-to-br from-purple-600 via-purple-700 to-indigo-900 min-h-screen">
-    <div class="container">
-        <header class="header">
-            <div class="header-content">
-                <h1 class="title">🔍 Farejador</h1>
-                <p class="subtitle">Monitor de Impacto Profissional - Ex-Alunos</p>
-                <p class="description">Análise de trajetória profissional via redes sociais</p>
-            </div>
-        </header>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .tab-btn.active {
+            @apply text-blue-600 border-blue-600 bg-blue-50/50;
+        }
 
-        <!-- Navegação com Abas -->
-        <nav class="flex justify-center gap-4 mb-6">
-            <button id="tabAnalise" class="tab-btn active px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
-                📊 Análise
+        .tab-content.hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col">
+
+    <header class="bg-slate-900 text-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i data-lucide="search" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Farejador</h1>
+                    <p class="text-slate-400 text-xs uppercase tracking-wider font-semibold">Impact Analytics</p>
+                </div>
+            </div>
+            <div class="text-right hidden sm:block">
+                <p class="text-sm text-slate-300 italic">Monitor de Impacto - Ex-Alunos</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-6 py-8">
+        <nav class="flex gap-4 border-b border-slate-200 mb-8 overflow-x-auto">
+            <button id="tabAnalise"
+                class="tab-btn active flex items-center gap-2 px-4 py-3 font-semibold text-slate-500 border-b-2 border-transparent transition-all hover:text-slate-700 whitespace-nowrap">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                Análise
             </button>
-            <button id="tabAlunos" class="tab-btn px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
-                👥 Alunos
+            <button id="tabAlunos"
+                class="tab-btn flex items-center gap-2 px-4 py-3 font-semibold text-slate-500 border-b-2 border-transparent transition-all hover:text-slate-700 whitespace-nowrap">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                Alunos Salvos
             </button>
-            <button id="tabRelatorio" class="tab-btn px-6 py-2 rounded-lg font-semibold text-white bg-white/20 hover:bg-white/30 transition">
-                📈 Relatório
+            <button id="tabRelatorio"
+                class="tab-btn flex items-center gap-2 px-4 py-3 font-semibold text-slate-500 border-b-2 border-transparent transition-all hover:text-slate-700 whitespace-nowrap">
+                <i data-lucide="line-chart" class="w-4 h-4"></i>
+                Relatório de Impacto
             </button>
         </nav>
 
-        <main class="main-content">
-            <!-- Aba de Análise -->
+        <div class="grid grid-cols-1 gap-8">
+
+            <!-- ===== ABA ANÁLISE ===== -->
             <div id="abAnalise" class="tab-content">
-            <div class="card student-card">
-                <h2>📊 Análise de Ex-Aluno</h2>
-                <form id="studentForm" class="student-form">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="studentName">Nome do Aluno *</label>
-                            <input 
-                                type="text" 
-                                id="studentName" 
-                                name="student_name" 
-                                placeholder="ex: João Silva"
-                                required
-                            >
+
+                <!-- GRID SUPERIOR: FORMULÁRIO (ESQUERDA) E STATUS (DIREITA) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+                    <!-- COLUNA 1: FORMULÁRIO -->
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 bg-slate-50/50">
+                            <h2 class="text-lg font-bold flex items-center gap-2">
+                                Configurar Nova Análise
+                            </h2>
                         </div>
-                        <div class="form-group">
-                            <label for="studentEmail">Email</label>
-                            <input 
-                                type="email" 
-                                id="studentEmail" 
-                                name="student_email" 
-                                placeholder="ex: joao@email.com"
-                            >
+
+                   <form id="studentForm" class="p-6 space-y-6">
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-sm font-semibold text-slate-700 block mb-1">Nome do Profissional <span class="text-red-500">*</span></label>
+                                    <input type="text" id="studentName" required
+                                        class="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition"
+                                        placeholder="Ex: João da Silva">
+                                </div>
+                                <div>
+                                    <label class="text-sm font-semibold text-slate-700 block mb-1">E-mail (Opcional)</label>
+                                    <input type="email" id="studentEmail"
+                                        class="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition"
+                                        placeholder="Ex: joao@email.com">
+                                </div>
+                                <div>
+                                    <label class="text-sm font-semibold text-slate-700 block mb-1">Curso <span class="text-red-500">*</span></label>
+                                    <input type="text" id="course" required
+                                        class="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition"
+                                        placeholder="Ex: Engenharia de Software">
+                                </div>
+                                <div>
+                                    <label class="text-sm font-semibold text-slate-700 block mb-1">Ano de Formação <span class="text-red-500">*</span></label>
+                                    <input type="number" id="graduationYear" required
+                                        class="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition"
+                                        placeholder="Ex: 2023">
+                                </div>
+                            </div>
+
+                            <div class="space-y-3 pt-2 border-t border-slate-100">
+                                <label class="text-sm font-semibold text-slate-700 block">Redes Sociais para Monitorar</label>
+
+                                <div id="networksContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="LinkedIn" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">LinkedIn</span>
+                                        </label>
+                                        <input type="url" data-network="LinkedIn" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="https://linkedin.com/in/...">
+                                    </div>
+
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="GitHub" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">GitHub</span>
+                                        </label>
+                                        <input type="url" data-network="GitHub" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="https://github.com/...">
+                                    </div>
+
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="Instagram" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">Instagram</span>
+                                        </label>
+                                        <input type="url" data-network="Instagram" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="https://instagram.com/...">
+                                    </div>
+
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="X (Twitter)" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">X / Twitter</span>
+                                        </label>
+                                        <input type="url" data-network="X (Twitter)" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="https://x.com/...">
+                                    </div>
+
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="YouTube" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">YouTube</span>
+                                        </label>
+                                        <input type="url" data-network="YouTube" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="https://youtube.com/@...">
+                                    </div>
+
+                                    <div class="network-item group p-3 border border-slate-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-3 cursor-pointer mb-2 pointer-events-none">
+                                            <input type="checkbox" value="Lattes" class="network-check w-4 h-4 text-blue-600 rounded pointer-events-none">
+                                            <span class="text-sm font-medium">Currículo Lattes</span>
+                                        </label>
+                                        <input type="url" data-network="Lattes" class="network-url w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded hidden" placeholder="http://lattes.cnpq.br/...">
+                                    </div>
+                                </div>
+
+                                <button type="button" id="addNetworkBtn" class="text-sm text-blue-600 font-semibold hover:underline mt-2 inline-block">
+                                    + Adicionar outra rede
+                                </button>
+                            </div>
+
+                            <button type="submit" id="submitBtn"
+                                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-lg shadow-blue-200 transition-all flex justify-center items-center gap-2 mt-4">
+                                <i data-lucide="play" class="w-4 h-4"></i>
+                                Iniciar Monitoramento
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- COLUNA 2: STATUS EM TEMPO REAL -->
+                    <section class="space-y-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 h-full">
+                            <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-slate-800">
+                                <i data-lucide="gauge" class="w-5 h-5 text-emerald-500"></i>
+                                Status em Tempo Real
+                            </h2>
+
+                            <div id="studentInfoBox" class="mb-6 p-4 bg-slate-900 text-white rounded-lg hidden">
+                                <h3 id="studentNameDisplay" class="font-bold text-lg"></h3>
+                                <div class="flex gap-4 text-xs text-slate-400 mt-1 uppercase font-semibold">
+                                    <span id="courseDisplay"></span>
+                                    <span id="yearDisplay"></span>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div class="flex justify-between items-center py-2 border-b border-slate-100">
+                                    <span class="text-sm text-slate-500">Estado atual</span>
+                                    <span id="statusRunning" class="text-sm font-bold px-3 py-1 bg-slate-100 rounded-full italic">Aguardando...</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2 border-b border-slate-100">
+                                    <span class="text-sm text-slate-500">Progresso</span>
+                                    <span id="statusProgress" class="text-sm font-mono font-bold">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </div> <!-- FIM GRID SUPERIOR -->
+
+                <!-- RESULTADO FULL WIDTH -->
+                <div id="analysisContainer" class="hidden mt-8">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <h2 class="text-lg font-bold mb-6 flex items-center gap-2 text-slate-800">
+                            <i data-lucide="database" class="w-5 h-5 text-blue-600"></i>
+                            Dados Estruturados da Análise
+                        </h2>
+
+                        <div id="dataCardsContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                            <!-- Cards injetados via JS -->
+                        </div>
+
+                        <div class="flex gap-3 pt-4 border-t border-slate-100">
+                            <button id="saveBtn" class="flex-grow bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 rounded-lg font-semibold text-sm transition hidden text-center">
+                                Salvar Resultados
+                            </button>
+                            <button id="clearBtn" class="px-6 py-2 text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-lg font-semibold text-sm transition border border-transparent">
+                                Descartar
+                            </button>
                         </div>
                     </div>
+                </div>
 
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="graduationYear">Ano de Graduação</label>
-                            <input 
-                                type="number" 
-                                id="graduationYear" 
-                                name="graduation_year" 
-                                placeholder="ex: 2020"
-                                min="1980"
-                                max="2026"
-                            >
-                        </div>
-                        <div class="form-group">
-                            <label for="course">Curso/Programa</label>
-                            <input 
-                                type="text" 
-                                id="course" 
-                                name="course" 
-                                placeholder="ex: Engenharia de Software"
-                            >
-                        </div>
-                    </div>
-
-                    <div class="form-group full-width">
-                        <label>Redes Sociais para Monitorar *</label>
-                        <div class="networks-container">
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="LinkedIn" class="network-check">
-                                    <span>LinkedIn</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://www.linkedin.com/in/username"
-                                    data-network="LinkedIn"
-                                >
-                            </div>
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="GitHub" class="network-check">
-                                    <span>GitHub</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://github.com/username"
-                                    data-network="GitHub"
-                                >
-                            </div>
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="Twitter" class="network-check">
-                                    <span>Twitter/X</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://twitter.com/username"
-                                    data-network="Twitter"
-                                >
-                            </div>
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="Facebook" class="network-check">
-                                    <span>Facebook</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://facebook.com/username"
-                                    data-network="Facebook"
-                                >
-                            </div>
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="Instagram" class="network-check">
-                                    <span>Instagram</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://instagram.com/username"
-                                    data-network="Instagram"
-                                >
-                            </div>
-                            <div class="network-item">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" name="social_networks" value="Portfólio" class="network-check">
-                                    <span>Portfólio/Website</span>
-                                </label>
-                                <input 
-                                    type="url" 
-                                    class="network-url" 
-                                    placeholder="https://seuportfolio.com"
-                                    data-network="Portfólio"
-                                >
-                            </div>
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary" id="submitBtn">
-                        <span class="btn-text">🚀 Iniciar Análise</span>
-                        <span class="btn-loader" style="display: none;">
-                            <span class="loader"></span>
-                        </span>
-                    </button>
-                </form>
             </div>
 
-            <div class="card status-card">
-                <h2>📈 Status da Análise</h2>
-                
-                <div class="student-info-box" id="studentInfoBox" style="display: none;">
-                    <h3 id="studentNameDisplay"></h3>
-                    <div class="student-meta">
-                        <span id="courseDisplay"></span>
-                        <span id="yearDisplay"></span>
-                    </div>
-                </div>
-
-                <div class="status-container">
-                    <div class="status-item">
-                        <span class="status-label">Estado:</span>
-                        <span class="status-value" id="statusRunning">Aguardando</span>
-                    </div>
-                    <div class="status-item">
-                        <span class="status-label">Progresso:</span>
-                        <span class="status-value" id="statusProgress">-</span>
-                    </div>
-                </div>
-
-                <div id="analysisContainer" class="analysis-container" style="display: none;">
-                    <h3>📊 Dados Estruturados</h3>
-                    <div class="data-cards-container" id="dataCardsContainer" style="margin-top: 15px;"></div>
-                    
-                    <div class="action-buttons" style="margin-top: 20px; gap: 10px;">
-                        <button type="button" class="btn btn-success" id="saveBtn" style="display: none;">
-                            💾 Salvar Informações
-                        </button>
-                        <div id="saveStatus" style="display: none; padding: 10px; background: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px; color: #155724;"></div>
-                    </div>
-                </div>
-
-                <div id="errorContainer" class="error-container" style="display: none;">
-                    <h3>⚠️ Erro</h3>
-                    <div class="error-content" id="errorContent"></div>
-                </div>
-
-                <button type="button" class="btn btn-secondary" id="clearBtn" style="margin-top: 1rem;">
-                    Limpar Análise
-                </button>
-            </div>
-            </div>
-
-            <!-- Aba de Alunos -->
+            <!-- ===== ABA ALUNOS ===== -->
             <div id="abAlunos" class="tab-content hidden">
-                <div class="bg-white rounded-lg shadow-xl p-6">
-                    <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
-                        <h2 class="text-3xl font-bold text-gray-800">👥 Alunos Salvos</h2>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Diretório de Talentos</h2>
+                            <p class="text-slate-500 text-sm mt-1 font-medium" id="alunosCount">Carregando base de dados...</p>
+                        </div>
                         <div class="relative">
-                            <input type="text" id="searchAlunos" placeholder="🔍 Buscar aluno..." 
-                                class="px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none transition w-64">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="searchAlunos" placeholder="Filtrar por nome ou curso..."
+                                class="pl-10 pr-4 py-2 border border-slate-200 rounded-full bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none w-full md:w-80 transition">
                         </div>
                     </div>
-                    <p class="text-gray-500 mb-4" id="alunosCount">Carregando...</p>
-                    <div id="alunosListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <!-- Cards dos alunos serão inseridos aqui via JS -->
+
+                    <div id="alunosListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Cards de alunos injetados via JS -->
                     </div>
                 </div>
             </div>
 
-            <!-- Aba de Relatório -->
+            <!-- ===== ABA RELATÓRIO ===== -->
             <div id="abRelatorio" class="tab-content hidden">
-                <div class="bg-white rounded-lg shadow-xl p-6">
-                    <h2 class="text-3xl font-bold text-gray-800 mb-6">📈 Relatório de Impacto Profissional</h2>
-                    
-                    <!-- Cards de Métricas -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg p-6 text-white shadow-lg">
-                            <p class="text-sm opacity-90">Total de Alunos</p>
-                            <h3 class="text-4xl font-bold mt-2" id="metricTotalAlunos">0</h3>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+                    <div class="flex justify-between items-center mb-10">
+                        <h2 class="text-2xl font-bold text-slate-800 tracking-tight">Consolidado de Empregabilidade</h2>
+                        <button id="btnRecarregarRelatorio" class="p-2 text-blue-600 hover:bg-blue-50 rounded-full transition" title="Atualizar dados">
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Métricas -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                        <div class="p-6 bg-slate-50 border-t-4 border-blue-600 rounded-lg shadow-sm">
+                            <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Base Total</p>
+                            <h3 class="text-3xl font-extrabold mt-1" id="metricTotalAlunos">0</h3>
                         </div>
-                        
-                        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg p-6 text-white shadow-lg">
-                            <p class="text-sm opacity-90">No Mercado de Trabalho</p>
-                            <h3 class="text-4xl font-bold mt-2" id="metricMercado">0</h3>
-                            <p class="text-xs mt-2 opacity-75" id="metricMercadoPercent">0%</p>
+                        <div class="p-6 bg-slate-50 border-t-4 border-emerald-500 rounded-lg shadow-sm">
+                            <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Ativos no Mercado</p>
+                            <div class="flex items-baseline gap-2">
+                                <h3 class="text-3xl font-extrabold mt-1" id="metricMercado">0</h3>
+                                <span class="text-xs font-bold text-emerald-600" id="metricMercadoPercent">0%</span>
+                            </div>
                         </div>
-                        
-                        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg p-6 text-white shadow-lg">
-                            <p class="text-sm opacity-90">Com Impacto Direto</p>
-                            <h3 class="text-4xl font-bold mt-2" id="metricImpacto">0</h3>
-                            <p class="text-xs mt-2 opacity-75" id="metricImpactoPercent">0%</p>
+                        <div class="p-6 bg-slate-50 border-t-4 border-amber-500 rounded-lg shadow-sm">
+                            <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Impacto Social</p>
+                            <div class="flex items-baseline gap-2">
+                                <h3 class="text-3xl font-extrabold mt-1" id="metricImpacto">0</h3>
+                                <span class="text-xs font-bold text-amber-600" id="metricImpactoPercent">0%</span>
+                            </div>
                         </div>
-                        
-                        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg p-6 text-white shadow-lg">
-                            <p class="text-sm opacity-90">Áreas de Atuação</p>
-                            <h3 class="text-4xl font-bold mt-2" id="metricAreas">0</h3>
+                        <div class="p-6 bg-slate-50 border-t-4 border-slate-800 rounded-lg shadow-sm">
+                            <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Áreas Mapeadas</p>
+                            <h3 class="text-3xl font-extrabold mt-1" id="metricAreas">0</h3>
                         </div>
                     </div>
 
                     <!-- Gráficos -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-blue-500">
-                            <h3 class="text-lg font-bold text-gray-800 mb-4">📍 Distribuição por Área</h3>
-                            <canvas id="chartAreas"></canvas>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                        <div class="bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
+                            <h4 class="text-sm font-bold text-slate-700 mb-6 flex items-center gap-2">
+                                <i data-lucide="map-pin" class="w-4 h-4"></i> Concentração por Segmento
+                            </h4>
+                            <div class="h-[300px]">
+                                <canvas id="chartAreas"></canvas>
+                            </div>
                         </div>
-                        
-                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-green-500">
-                            <h3 class="text-lg font-bold text-gray-800 mb-4">🎯 Status Profissional</h3>
-                            <canvas id="chartStatus"></canvas>
+                        <div class="bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
+                            <h4 class="text-sm font-bold text-slate-700 mb-6 flex items-center gap-2">
+                                <i data-lucide="target" class="w-4 h-4"></i> Senioridade e Status
+                            </h4>
+                            <div class="h-[300px]">
+                                <canvas id="chartStatus"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl border border-slate-100 shadow-sm lg:col-span-2">
+                            <h4 class="text-sm font-bold text-slate-700 mb-6 flex items-center gap-2">
+                                <i data-lucide="building-2" class="w-4 h-4"></i> Top Empresas
+                            </h4>
+                            <div class="h-[300px]">
+                                <canvas id="chartEmpresas"></canvas>
+                            </div>
                         </div>
                     </div>
-
-                    <div class="grid grid-cols-1 gap-6">
-                        <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 border-purple-500">
-                            <h3 class="text-lg font-bold text-gray-800 mb-4">🏢 Top Empresas</h3>
-                            <canvas id="chartEmpresas"></canvas>
-                        </div>
-                    </div>
-
-                    <button type="button" id="btnRecarregarRelatorio" class="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition">
-                        🔄 Recarregar Relatório
-                    </button>
                 </div>
             </div>
-        </main>
 
-        <footer class="footer">
-            <p>&copy; 2026 Farejador - Monitoramento de Impacto Profissional. Uso exclusivo de dados públicos.</p>
-        </footer>
-    </div>
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <p class="text-slate-400 text-sm">© 2026 Farejador | Plataforma de Inteligência de Dados Públicos</p>
+        </div>
+    </footer>
 
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
     <script src="{{ url_for('static', filename='js/alunos.js') }}"></script>
     <script src="{{ url_for('static', filename='js/relatorio.js') }}"></script>
+    <script>
+        lucide.createIcons();
+    </script>
 </body>
+
 </html>

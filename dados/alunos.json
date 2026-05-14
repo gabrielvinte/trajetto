@@ -1,24 +1,31 @@
 [
   {
-    "id": 1777473120313,
+    "id": 1778781844223,
     "student_name": "Yan Campos Garrido",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
-      "cargo": "Desenvolvedor FullStack e Pesquisador",
-      "certificações": "Java (DIO), AWS Cloud Practitioner, Spring Boot, Git/GitHub, e Scrum.",
-      "conclusões": "Perfil altamente proativo que combina excelência acadêmica com aplicação prática imediata. Sua atuação como pesquisador e diretor demonstra maturidade profissional precoce e grande potencial de crescimento na área de engenharia de software.",
-      "empresa": "CEST (Faculdade Santa Terezinha) e L.U.M.I.N.A.",
-      "formação": "Bacharelado em Sistemas de Informação, CEST (Previsão 2027)",
-      "histórico": "Pesquisador no CEST (desde out/2023) focado em inovação; Diretor na L.U.M.I.N.A. (desde ago/2024); Desenvolvedor de projetos como Sistema de Gestão de Igreja e Jogos em Java.",
-      "impacto": "A graduação em Sistemas de Informação tem sido o catalisador para sua transição de estudante a profissional ativo, permitindo-lhe ocupar cargos de liderança acadêmica (Diretoria) e pesquisa técnica. A base teórica sustenta sua prática em projetos complexos de banco de dados e desenvolvimento FullStack.",
+      "ano_primeiro_emprego": "2025",
+      "cargo": "Pesquisador de Iniciação Científica e Diretor Científico",
+      "certificações": "Fundamentos do Spring Boot (Rocketseat), Fundamentos de Java (Rocketseat), Java & AWS Bootcamp (DIO/CI&T), NLW Connect Node.js e React (Rocketseat), além de certificações em Docker, DevOps e Prompt Engineering.",
+      "conclusões": "O perfil é de um profissional altamente engajado academicamente e tecnicamente. Ele utiliza sua posição na faculdade para liderar iniciativas e aprofundar conhecimentos em tecnologias de backend demandadas pelo mercado, apresentando um portfólio sólido no GitHub para um estudante em meio de curso.",
+      "empresa": "Centro Universitário Santa Terezinha (CEST) e L.U.M.I.N.A. (Liga Acadêmica)",
+      "formação": "Bacharelado em Sistemas de Informação pelo Centro Universitário Santa Terezinha (CEST), com previsão de conclusão em 2027 (conforme LinkedIn) ou 2026 (conforme dados do usuário).",
+      "histórico": "Iniciou sua trajetória profissional e acadêmica relevante em 2025, assumindo o cargo de Pesquisador de Iniciação Científica no CEST em abril de 2025, focado em projetos de identidade digital. Em outubro de 2025, tornou-se Diretor Científico da L.U.M.I.N.A., uma liga acadêmica de Sistemas de Informação.",
+      "impacto": "A graduação no CEST tem sido o pilar de sua carreira, proporcionando oportunidades imediatas de pesquisa científica e liderança acadêmica. A formação técnica é complementada por uma trilha intensiva de certificações práticas, permitindo sua atuação precoce como desenvolvedor backend focado em tecnologias robustas como Java e Spring Boot.",
       "localização": "São Luís, Maranhão, Brasil",
       "nome": "Yan Campos Garrido",
-      "redes_analisadas": "LinkedIn, GitHub",
-      "resumo": "Acadêmico de Sistemas de Informação e Desenvolvedor FullStack com forte inclinação para pesquisa e liderança. Possui um portfólio diversificado no GitHub e certificações sólidas em tecnologias de backend (Java/Spring) e Cloud (AWS).",
-      "tempo_insercao_anos": -3,
-      "área": "Desenvolvimento de Software (Java, JavaScript, Python) e Sistemas de Informação"
+      "observações_busca": "Além da URL primária do LinkedIn, foi analisado o perfil do GitHub (YanGarrido) para validar as tecnologias citadas e o perfil da L.U.M.I.N.A. CEST para compreender o contexto da diretoria científica. Buscas no Google confirmaram o vínculo com o CEST e a natureza dos projetos de iniciação científica.",
+      "primeiro_emprego": "Pesquisador de Iniciação Científica",
+      "primeiro_emprego_ano": 2025,
+      "regime_trabalho": "Presencial (No local)",
+      "resumo": "Yan é um desenvolvedor backend e pesquisador acadêmico em ascensão, com forte base em Java e ecossistema Spring. Atua ativamente na intersecção entre pesquisa científica (identidade digital) e liderança estudantil, demonstrando alta capacidade de aprendizado contínuo através de diversas certificações técnicas de mercado.",
+      "tecnologias": "Java, Spring Boot, Python, FastAPI, Node.js, Flutter, Dart, PostgreSQL, MySQL, SQL Server, Docker, Git, AWS.",
+      "tempo_insercao_anos": -1,
+      "tempo_insercao_meses": -12,
+      "trilha_carreira": [],
+      "área": "Desenvolvimento Backend e Pesquisa Acadêmica"
     },
     "networks": [
       "LinkedIn"
@@ -26,38 +33,37 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/yangarrido/"
     },
-    "saved_at": "2026-04-29 11:32:00"
+    "saved_at": "2026-05-14 15:04:04"
   },
   {
-    "id": 1778075297426,
+    "id": 1778776389311,
     "student_name": "Felipe Somaycon",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
       "ano_primeiro_emprego": "2024",
-      "cargo": "Estagiário de TI",
-      "certificações": "EF SET English Certificate (B1 Intermediate)",
-      "conclusões": "O perfil de Felipe é marcado por uma forte integração entre academia e mercado. Ele utiliza os recursos e projetos da universidade para validar suas competências técnicas, resultando em uma carreira precoce e diversificada antes mesmo da conclusão do curso.",
+      "cargo": "Desenvolvedor Flutter | Mobile Software Engineer (Estagiário de TI)",
+      "certificações": "EF SET English Certificate (B1 Intermediate); Fundamentos da Linguagem de Programação Java (dio.me)",
+      "conclusões": "Felipe demonstra uma evolução rápida e consistente, saindo do desenvolvimento mobile puro para arquiteturas full-stack em menos de dois anos de graduação. Seu perfil combina rigor acadêmico (pesquisa) com entrega prática de mercado.",
       "empresa": "Centro Universitário Santa Terezinha (CEST)",
-      "formação": "Bacharelado em Sistemas de Informação - Centro Universitário Santa Terezinha (CEST) (2023 - 2027)",
-      "histórico": "Estagiário de TI no CEST (abr/2026 - atual); Aluno Pesquisador na FAPEMA (abr/2025 - abr/2026); Desenvolvedor Full Stack na Centra (jan/2025 - ago/2025); Desenvolvedor Flutter na Star Colors (mar/2024 - ago/2024); Voluntário Desenvolvedor no CEST (2023 - atual).",
-      "impacto": "A graduação no CEST tem sido fundamental, permitindo ao aluno participar de projetos de iniciação científica (FAPEMA) e desenvolvimento interno (SADI, CESAR). Essas experiências acadêmicas práticas funcionaram como portfólio para a conquista de cargos profissionais de Desenvolvedor Flutter e Full Stack em regime integral e remoto, demonstrando que a formação acadêmica foi o motor inicial de sua inserção no mercado de tecnologia.",
+      "formação": "Bacharelado em Sistemas de Informação, Centro Universitário Santa Terezinha (CEST), 2023-2027",
+      "histórico": "Estagiário de TI na CEST (2026-Atualmente); Aluno Pesquisador na FAPEMA (2025-2026); Desenvolvedor Full Stack na Centra (2025); Desenvolvedor Flutter na Star Colors (2024)",
+      "impacto": "A graduação no CEST foi o catalisador de sua carreira, permitindo o acesso a bolsas de pesquisa (FAPEMA) onde desenvolveu sistemas complexos (Projeto Chrono) e facilitando sua inserção no mercado de trabalho através de estágios internos e parcerias, consolidando sua transição de desenvolvedor mobile para uma visão full-stack.",
       "localização": "São Luís, Maranhão, Brasil",
       "nome": "Felipe Somaycon",
-      "observações_busca": "URLs fornecidas acessadas diretamente",
+      "observações_busca": "Além da URL primária do LinkedIn, foi analisado o perfil do GitHub (Somaycon) para validar competências técnicas e repositórios, e realizadas buscas que confirmaram sua participação em eventos da comunidade de tecnologia local.",
       "primeiro_emprego": "Desenvolvedor Flutter na Star Colors",
       "primeiro_emprego_ano": 2024,
-      "redes_analisadas": "LinkedIn",
-      "regime_trabalho": "Presencial",
-      "resumo": "Desenvolvedor focado em tecnologias mobile (Flutter) e backend (Java, Python, Go). Atualmente concilia a graduação em Sistemas de Informação com um estágio em TI, acumulando experiência em arquitetura limpa, desenvolvimento de marketplaces e sistemas de gestão acadêmica.",
-      "tecnologias": "Flutter, Dart, Java, Spring Boot, Python, FastAPI, Next.js, TypeScript, MySQL, Go, Bloc/Cubit, Clean Architecture.",
+      "regime_trabalho": "Presencial (CEST), demais experiências anteriores sugerem modelos híbridos/remotos",
+      "resumo": "Desenvolvedor focado em Flutter e Dart, com sólida base em Java (Spring Boot) e Python (FastAPI/Flask). Experiência em migração de gerência de estado, integração de IA e arquitetura de sistemas escaláveis. Ativo na comunidade técnica e em projetos de pesquisa acadêmica.",
+      "tecnologias": "Flutter, Dart, Java, Spring Boot, Python, FastAPI, Flask, Go, Next.js, TypeScript, MySQL, Bloc/Cubit, Clean Architecture",
       "tempo_insercao_anos": -2,
       "tempo_insercao_meses": -24,
       "trilha_carreira": [
         "Estagiário"
       ],
-      "área": "Desenvolvimento de Software (Mobile e Full Stack)"
+      "área": "Desenvolvimento Mobile (Flutter/Dart) e Full Stack (Java/Spring, Python/FastAPI)"
     },
     "networks": [
       "LinkedIn"
@@ -65,7 +71,7 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/somaycon/"
     },
-    "saved_at": "2026-05-06 10:48:17"
+    "saved_at": "2026-05-14 13:33:09"
   },
   {
     "id": 1778002290037,

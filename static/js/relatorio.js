@@ -1,61 +1,51 @@
 // Variáveis para controlar gráficos
 let charts = {};
 
-// Setup das abas
-const tabAnaliseBtn = document.getElementById('tabAnalise');
-const tabAlunosBtn = document.getElementById('tabAlunos');
-const tabRelatorioBtn = document.getElementById('tabRelatorio');
-const abAnalise = document.getElementById('abAnalise');
-const abAlunos = document.getElementById('abAlunos');
-const abRelatorio = document.getElementById('abRelatorio');
+// Event listeners das abas para disparar o carregamento de dados
+const tabAlunosBtnData = document.getElementById('tabAlunos');
+const tabRelatorioBtnData = document.getElementById('tabRelatorio');
 
-// Event listeners das abas
-if (tabAnaliseBtn) {
-    tabAnaliseBtn.addEventListener('click', () => showTab('analise'));
-}
-if (tabAlunosBtn) {
-    tabAlunosBtn.addEventListener('click', () => {
-        showTab('alunos');
+if (tabAlunosBtnData) {
+    tabAlunosBtnData.addEventListener('click', () => {
         if (typeof loadAlunos === 'function') loadAlunos();
     });
 }
-if (tabRelatorioBtn) {
-    tabRelatorioBtn.addEventListener('click', () => {
-        showTab('relatorio');
+if (tabRelatorioBtnData) {
+    tabRelatorioBtnData.addEventListener('click', () => {
         loadRelatorio();
     });
 }
 
-// Função para mostrar aba
-function showTab(tab) {
-    const tabButtons = document.querySelectorAll('.tab-btn');
+// Função global showTab (Usada pelo botão "Carregar" no card do aluno)
+window.showTab = function(tabId) {
+    const tabMap = { 'analise': 'Analise', 'alunos': 'Alunos', 'relatorio': 'Relatorio' };
+    const capitalizedTab = tabMap[tabId];
 
-    // Remove classe active de todos os botões
-    tabButtons.forEach(btn => btn.classList.remove('active'));
+    const tabs = ['Analise', 'Alunos', 'Relatorio'];
+    
+    tabs.forEach(t => {
+        const btn = document.getElementById(`tab${t}`);
+        const content = document.getElementById(`ab${t}`);
+        
+        if (btn && content) {
+            btn.classList.remove('active', 'text-blue-600', 'border-blue-600', 'bg-blue-50/50', 'text-slate-700');
+            btn.classList.add('text-slate-500', 'border-transparent');
+            content.classList.add('hidden');
+        }
+    });
 
-    // Esconde todas as abas
-    if (abAnalise) abAnalise.classList.add('hidden');
-    if (abAlunos) abAlunos.classList.add('hidden');
-    if (abRelatorio) abRelatorio.classList.add('hidden');
-
-    // Mostra aba selecionada e ativa botão
-    if (tab === 'analise') {
-        if (abAnalise) abAnalise.classList.remove('hidden');
-        if (tabAnaliseBtn) tabAnaliseBtn.classList.add('active');
-    } else if (tab === 'alunos') {
-        if (abAlunos) abAlunos.classList.remove('hidden');
-        if (tabAlunosBtn) tabAlunosBtn.classList.add('active');
-    } else {
-        if (abRelatorio) abRelatorio.classList.remove('hidden');
-        if (tabRelatorioBtn) tabRelatorioBtn.classList.add('active');
+    const activeBtn = document.getElementById(`tab${capitalizedTab}`);
+    const activeContent = document.getElementById(`ab${capitalizedTab}`);
+    
+    if (activeBtn && activeContent) {
+        activeBtn.classList.remove('text-slate-500', 'border-transparent');
+        activeBtn.classList.add('active', 'text-blue-600', 'border-blue-600', 'bg-blue-50/50');
+        activeContent.classList.remove('hidden');
     }
-}
+};
 
-// Função para carregar e exibir relatório
 async function loadRelatorio() {
     try {
-        console.log('📊 Carregando relatório...');
-
         const response = await fetch('/api/relatorio');
         const data = await response.json();
 
@@ -77,27 +67,23 @@ async function loadRelatorio() {
         renderChartStatus(data.status);
         renderChartEmpresas(data.empresas);
 
-        console.log('✅ Relatório carregado com sucesso');
     } catch (error) {
-        console.error('❌ Erro ao carregar relatório:', error);
+        console.error('Erro ao carregar relatório:', error);
     }
 }
 
-// Gráfico de Áreas
 function renderChartAreas(areas) {
     const ctx = document.getElementById('chartAreas');
-    if (!ctx) return;
+    if (!ctx) return; // ← null check ANTES de qualquer acesso
 
-    // Destruir gráfico anterior
-    if (charts.areas) {
-        charts.areas.destroy();
-    }
+    if (charts.areas) charts.areas.destroy();
 
     const labels = areas.map(a => a.area.substring(0, 30));
     const data = areas.map(a => a.count);
+    
     const colors = [
-        '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
-        '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#06B6D4'
+        '#3B82F6', '#0EA5E9', '#06B6D4', '#14B8A6', '#10B981', 
+        '#8B5CF6', '#F59E0B', '#F97316', '#EF4444', '#64748B'
     ];
 
     charts.areas = new Chart(ctx, {
@@ -107,35 +93,27 @@ function renderChartAreas(areas) {
             datasets: [{
                 data: data,
                 backgroundColor: colors.slice(0, labels.length),
-                borderColor: '#fff',
-                borderWidth: 2
+                borderColor: '#ffffff',
+                borderWidth: 2,
+                hoverOffset: 4
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        font: { size: 12 },
-                        padding: 15
-                    }
-                }
-            }
+                legend: { position: 'right', labels: { font: { family: 'Inter', size: 12 }, padding: 15 } }
+            },
+            cutout: '65%'
         }
     });
 }
 
-// Gráfico de Status
 function renderChartStatus(status) {
     const ctx = document.getElementById('chartStatus');
-    if (!ctx) return;
+    if (!ctx) return; // ← null check ANTES de qualquer acesso
 
-    // Destruir gráfico anterior
-    if (charts.status) {
-        charts.status.destroy();
-    }
+    if (charts.status) charts.status.destroy();
 
     const labels = status.map(s => s.status);
     const data = status.map(s => s.count);
@@ -146,36 +124,27 @@ function renderChartStatus(status) {
             labels: labels,
             datasets: [{
                 data: data,
-                backgroundColor: ['#10B981', '#E5E7EB'],
-                borderColor: '#fff',
-                borderWidth: 2
+                backgroundColor: ['#10B981', '#E2E8F0', '#94A3B8'],
+                borderColor: '#ffffff',
+                borderWidth: 2,
+                hoverOffset: 4
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        font: { size: 12 },
-                        padding: 15
-                    }
-                }
+                legend: { position: 'right', labels: { font: { family: 'Inter', size: 12 }, padding: 15 } }
             }
         }
     });
 }
 
-// Gráfico de Empresas
 function renderChartEmpresas(empresas) {
     const ctx = document.getElementById('chartEmpresas');
-    if (!ctx) return;
+    if (!ctx) return; // ← null check ANTES de qualquer acesso
 
-    // Destruir gráfico anterior
-    if (charts.empresas) {
-        charts.empresas.destroy();
-    }
+    if (charts.empresas) charts.empresas.destroy();
 
     const labels = empresas.map(e => e.empresa.substring(0, 25));
     const data = empresas.map(e => e.count);
@@ -185,43 +154,39 @@ function renderChartEmpresas(empresas) {
         data: {
             labels: labels,
             datasets: [{
-                label: 'Quantidade de Profissionais',
+                label: 'Profissionais',
                 data: data,
                 backgroundColor: '#3B82F6',
-                borderColor: '#1E40AF',
+                borderColor: '#2563EB',
                 borderWidth: 1,
-                borderRadius: 5
+                borderRadius: 4
             }]
         },
         options: {
             indexAxis: 'y',
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    display: true,
-                    labels: { font: { size: 12 } }
-                }
+                legend: { display: false }
             },
             scales: {
-                x: {
-                    beginAtZero: true,
-                    ticks: { stepSize: 1 }
-                }
+                x: { beginAtZero: true, ticks: { stepSize: 1, font: { family: 'Inter' } }, grid: { color: '#F1F5F9' } },
+                y: { ticks: { font: { family: 'Inter' } }, grid: { display: false } }
             }
         }
     });
 }
 
-// Event listener para recarregar relatório
 const btnRecarregarRelatorio = document.getElementById('btnRecarregarRelatorio');
 if (btnRecarregarRelatorio) {
     btnRecarregarRelatorio.addEventListener('click', () => {
-        console.log('🔄 Recarregando relatório...');
-        loadRelatorio();
+        const icon = btnRecarregarRelatorio.querySelector('i');
+        if (icon) icon.classList.add('animate-spin');
+        
+        loadRelatorio().then(() => {
+            if (icon) setTimeout(() => icon.classList.remove('animate-spin'), 500);
+        });
     });
 }
 
-// Exportar funções para uso global
-window.showTab = showTab;
 window.loadRelatorio = loadRelatorio;
