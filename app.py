@@ -1,30 +1,43 @@
-from flask import Flask, render_template, request, jsonify
-from browser_use import Agent, ChatGoogle
-from dotenv import load_dotenv
-from browser_use import Browser
-import subprocess
-import time
-import requests
 import asyncio
-import threading
-import os
-import sys
 import json
+import os
 import re
+import subprocess
+import sys
+import threading
+import time
 from datetime import datetime
-from pathlib import Path
-from supabase import create_client, Client
+from typing import Any, Dict, List, Optional
 
-# Força encoding UTF-8 no Windows para suportar emojis nos prints
-if sys.stdout.encoding != 'utf-8':
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-if sys.stderr.encoding != 'utf-8':
-    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+import requests
+from browser_use import Agent, Browser, ChatGoogle
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request
+from supabase import Client, create_client
+
+CHROME_DEBUG_URL = "http://127.0.0.1:9222/json/version"
+CHROME_BASE_URL = "http://127.0.0.1:9222"
+CHROME_USER_DATA_DIR = r"C:\chrome-debug"
+CHROME_PATH_CANDIDATES = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+]
+YEAR_PATTERN = re.compile(r"\b(?:19[9][0-9]|20[0-2][0-9])\b")
+
+
+def ensure_utf8_output():
+    for stream in (sys.stdout, sys.stderr):
+        if stream.encoding != "utf-8":
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+ensure_utf8_output()
 
 load_dotenv(override=True)
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'farejador-secret-key'
+app.config["SECRET_KEY"] = "farejador-secret-key"
 
 # Inicializa o Supabase (Dica: Use a SERVICE_ROLE_KEY no .env para ignorar o RLS no backend)
 supabase_url = os.environ.get("SUPABASE_URL")
@@ -32,56 +45,46 @@ supabase_key = os.environ.get("SUPABASE_KEY")
 supabase: Client = create_client(supabase_url, supabase_key)
 
 # Variável global para armazenar status da tarefa
-task_status = {
-    'running': False,
-    'progress': 'Aguardando análise...',
-    'extracted_content': None,
-    'error': None,
-    'student_data': {}
+task_status: Dict[str, Any] = {
+    "running": False,
+    "progress": "Aguardando análise...",
+    "extracted_content": None,
+    "error": None,
+    "student_data": {}
 }
 
 def garantir_chrome_debug():
-    cdp_check_url = "http://127.0.0.1:9222/json/version"
-    cdp_base_url = "http://127.0.0.1:9222"
-
     try:
-        resp = requests.get(cdp_check_url, timeout=2)
-        if resp.status_code == 200:
-            return cdp_base_url
-    except:
+        response = requests.get(CHROME_DEBUG_URL, timeout=2)
+        if response.status_code == 200:
+            return CHROME_BASE_URL
+    except requests.RequestException:
         pass
 
-    chrome_paths = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
-    ]
-
-    chrome_path = next((p for p in chrome_paths if os.path.exists(p)), None)
-
+    chrome_path = next((path for path in CHROME_PATH_CANDIDATES if path and os.path.exists(path)), None)
     if not chrome_path:
         raise FileNotFoundError("Chrome não encontrado.")
 
     subprocess.Popen([
         chrome_path,
-        "--remote-debugging-port=9222",
-        "--user-data-dir=C:\\chrome-debug",
+        f"--remote-debugging-port={CHROME_DEBUG_URL.split('=')[-1]}",
+        f"--user-data-dir={CHROME_USER_DATA_DIR}",
         "--no-first-run",
         "--no-default-browser-check",
-    ])
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     for _ in range(15):
         try:
-            resp = requests.get(cdp_check_url, timeout=2)
-            if resp.status_code == 200:
-                return cdp_base_url
-        except:
+            response = requests.get(CHROME_DEBUG_URL, timeout=2)
+            if response.status_code == 200:
+                return CHROME_BASE_URL
+        except requests.RequestException:
             pass
         time.sleep(1)
 
     raise TimeoutError("Chrome debug não respondeu na porta 9222.")
 
-def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
+def enriquecer_dados_perfil(dados: Dict[str, Any], ano_graduacao_str: str = "") -> Dict[str, Any]:
     if not dados:
         return dados
 
@@ -101,23 +104,22 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     primeiro_emprego_ano = None
 
     try:
-        anos_grad = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_graduacao_str))
+        anos_grad = YEAR_PATTERN.findall(str(ano_graduacao_str))
         ano_formacao = int(anos_grad[-1]) if anos_grad else None
 
         ano_primeiro_extraido = dados.get("ano_primeiro_emprego")
-        anos_primeiro = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', str(ano_primeiro_extraido))
+        anos_primeiro = YEAR_PATTERN.findall(str(ano_primeiro_extraido))
 
         if anos_primeiro:
             primeiro_emprego_ano = int(anos_primeiro[-1])
         else:
-            anos_historico = re.findall(r'\b(19[9][0-9]|20[0-2][0-9])\b', texto)
-            anos_historico = [int(a) for a in anos_historico]
-            primeiro_emprego_ano = min(anos_historico) if anos_historico else None
+            anos_historico = [int(a) for a in YEAR_PATTERN.findall(texto)]
+            if anos_historico:
+                primeiro_emprego_ano = min(anos_historico)
 
-        if ano_formacao and primeiro_emprego_ano:
+        if ano_formacao is not None and primeiro_emprego_ano is not None:
             tempo_insercao_anos = primeiro_emprego_ano - ano_formacao
             tempo_insercao_meses = tempo_insercao_anos * 12
-
     except Exception as e:
         print(f"Erro ao calcular Time-to-Hire: {e}")
 
@@ -126,21 +128,47 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     dados["tempo_insercao_meses"] = tempo_insercao_meses
 
     trilha = []
-
     if "estagi" in texto:
         trilha.append("Estagiário")
     if "suporte" in texto:
         trilha.append("Suporte")
-    if "junior" in texto or "júnior" in texto or "jr" in texto:
+    if any(token in texto for token in ("junior", "júnior", "jr")):
         trilha.append("Dev Júnior")
     if "pleno" in texto:
         trilha.append("Dev Pleno")
-    if "senior" in texto or "sênior" in texto or "lead" in texto:
+    if any(token in texto for token in ("senior", "sênior", "lead")):
         trilha.append("Sênior/Liderança")
 
     dados["trilha_carreira"] = trilha
-
     return dados
+
+
+def build_agent_result_text(result: Any) -> str:
+    all_text: List[str] = []
+
+    if hasattr(result, "all_results"):
+        for action_result in result.all_results:
+            if hasattr(action_result, "long_term_memory") and action_result.long_term_memory:
+                memory = str(action_result.long_term_memory).strip()
+                if memory:
+                    all_text.append(memory)
+            if hasattr(action_result, "extracted_content") and action_result.extracted_content:
+                content = str(action_result.extracted_content).strip()
+                if content:
+                    all_text.append(content)
+
+    return "\n".join(all_text) if all_text else str(result)
+
+
+def extract_structured_data(result_text: str) -> Optional[Dict[str, Any]]:
+    final_result = extract_final_result(result_text)
+    if final_result:
+        parsed = parse_resultado_analise(final_result)
+        if parsed:
+            return parsed
+
+    return extract_json_from_text(result_text)
+
 
 def run_agent_task(task, student_info=None):
     global task_status
@@ -255,21 +283,7 @@ IMPORTANTE:
             
             print(f"📋 TIPO DO RESULTADO: {type(result)}")
             
-            all_text = []
-            
-            if hasattr(result, 'all_results'):
-                print(f"✅ Detectado AgentHistoryList com {len(result.all_results)} resultados")
-                for i, action_result in enumerate(result.all_results):
-                    if hasattr(action_result, 'long_term_memory') and action_result.long_term_memory:
-                        memory = str(action_result.long_term_memory).strip()
-                        if memory:
-                            all_text.append(memory)
-                    if hasattr(action_result, 'extracted_content') and action_result.extracted_content:
-                        content = str(action_result.extracted_content).strip()
-                        if content:
-                            all_text.append(content)
-            
-            result_text = '\n'.join(all_text) if all_text else str(result)
+            result_text = build_agent_result_text(result)
             
             print(f"\n{'='*80}")
             print(f"📤 TEXTO CONSOLIDADO (primeiros 2000 chars):")
@@ -279,19 +293,7 @@ IMPORTANTE:
             
             task_status['progress'] = 'Extractando dados estruturados...'
             print(f"🔍 Buscando seção RESULTADO_ANALISE...")
-            resultado_section = extract_final_result(result_text)
-            
-            if resultado_section:
-                print(f"   ✅ Seção encontrada! Parseando...")
-                extracted_json = parse_resultado_analise(resultado_section)
-                if extracted_json:
-                    print(f"   ✅ Dados parseados com sucesso!")
-                else:
-                    print(f"   ⚠️ Falha no parse, tentando JSON...")
-                    extracted_json = extract_json_from_text(result_text)
-            else:
-                print(f"   ℹ️ Seção não encontrada, tentando JSON direto...")
-                extracted_json = extract_json_from_text(result_text)
+            extracted_json = extract_structured_data(result_text)
             
             if extracted_json and isinstance(extracted_json, dict):
                 dados_enriquecidos = enriquecer_dados_perfil(extracted_json)
@@ -365,7 +367,6 @@ def extract_final_result(text):
 
 def parse_resultado_analise(section_text):
     try:
-        import re
         info = {
             "nome": None, "cargo": None, "empresa": None, "localização": None,
             "área": None, "formação": None, "histórico": None, "certificações": None,
@@ -478,7 +479,6 @@ def extract_info_from_agent_history(result_text):
         if "linkedin.com" in result_text.lower(): info["redes_analisadas"].append("LinkedIn")
         if "github.com" in result_text.lower(): info["redes_analisadas"].append("GitHub")
         
-        import re
         cargo_pattern = r'(?:Senior|Junior|Mid-level|Manager|Lead|Developer|Engineer|Analyst|Designer|Architect|Developer|DevOps|Data Scientist|Product|Project)\s+(?:Software|Frontend|Backend|Full[- ]?Stack|Web|Mobile|Cloud|Data|ML|QA)?[^,\n]+'
         match = re.search(cargo_pattern, result_text, re.IGNORECASE)
         if match and not info["cargo"]:

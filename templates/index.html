@@ -21,10 +21,6 @@
     </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <style>
-        .tab-btn.active {
-            @apply text-blue-600 border-blue-600 bg-blue-50/50;
-        }
-
         .tab-content.hidden {
             display: none !important;
         }
@@ -206,13 +202,18 @@
                                     <span id="statusProgress" class="text-sm font-mono font-bold">-</span>
                                 </div>
                             </div>
+
+                            <div id="errorContainer" class="hidden mt-6 p-4 rounded-2xl bg-rose-50 border border-rose-100 text-rose-700 shadow-sm">
+                                <h3 class="font-semibold mb-2">Falha na análise</h3>
+                                <pre id="errorContent" class="whitespace-pre-wrap text-xs leading-5"></pre>
+                            </div>
                         </div>
                     </section>
 
                 </div> <!-- FIM GRID SUPERIOR -->
 
                 <!-- RESULTADO FULL WIDTH -->
-                <div id="analysisContainer" class="hidden mt-8">
+                <div id="analysisContainer" class="analysis-panel hidden mt-8">
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                         <h2 class="text-lg font-bold mb-6 flex items-center gap-2 text-slate-800">
                             <i data-lucide="database" class="w-5 h-5 text-blue-600"></i>
@@ -269,25 +270,25 @@
 
                     <!-- Métricas -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-                        <div class="p-6 bg-slate-50 border-t-4 border-blue-600 rounded-lg shadow-sm">
+                        <div class="metric-card p-6 bg-slate-50 border-t-4 border-blue-600 rounded-lg shadow-sm">
                             <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Base Total</p>
                             <h3 class="text-3xl font-extrabold mt-1" id="metricTotalAlunos">0</h3>
                         </div>
-                        <div class="p-6 bg-slate-50 border-t-4 border-emerald-500 rounded-lg shadow-sm">
+                        <div class="metric-card p-6 bg-slate-50 border-t-4 border-emerald-500 rounded-lg shadow-sm">
                             <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Ativos no Mercado</p>
                             <div class="flex items-baseline gap-2">
                                 <h3 class="text-3xl font-extrabold mt-1" id="metricMercado">0</h3>
                                 <span class="text-xs font-bold text-emerald-600" id="metricMercadoPercent">0%</span>
                             </div>
                         </div>
-                        <div class="p-6 bg-slate-50 border-t-4 border-amber-500 rounded-lg shadow-sm">
+                        <div class="metric-card p-6 bg-slate-50 border-t-4 border-amber-500 rounded-lg shadow-sm">
                             <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Impacto Social</p>
                             <div class="flex items-baseline gap-2">
                                 <h3 class="text-3xl font-extrabold mt-1" id="metricImpacto">0</h3>
                                 <span class="text-xs font-bold text-amber-600" id="metricImpactoPercent">0%</span>
                             </div>
                         </div>
-                        <div class="p-6 bg-slate-50 border-t-4 border-slate-800 rounded-lg shadow-sm">
+                        <div class="metric-card p-6 bg-slate-50 border-t-4 border-slate-800 rounded-lg shadow-sm">
                             <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Áreas Mapeadas</p>
                             <h3 class="text-3xl font-extrabold mt-1" id="metricAreas">0</h3>
                         </div>
