@@ -36,34 +36,32 @@
     "saved_at": "2026-05-14 15:04:04"
   },
   {
-    "id": 1778776389311,
+    "id": 1779194761270,
     "student_name": "Felipe Somaycon",
     "student_email": "",
     "graduation_year": "2026",
     "course": "Sistemas de Informação",
     "extracted_content": {
-      "ano_primeiro_emprego": "2024",
-      "cargo": "Desenvolvedor Flutter | Mobile Software Engineer (Estagiário de TI)",
-      "certificações": "EF SET English Certificate (B1 Intermediate); Fundamentos da Linguagem de Programação Java (dio.me)",
-      "conclusões": "Felipe demonstra uma evolução rápida e consistente, saindo do desenvolvimento mobile puro para arquiteturas full-stack em menos de dois anos de graduação. Seu perfil combina rigor acadêmico (pesquisa) com entrega prática de mercado.",
-      "empresa": "Centro Universitário Santa Terezinha (CEST)",
-      "formação": "Bacharelado em Sistemas de Informação, Centro Universitário Santa Terezinha (CEST), 2023-2027",
-      "histórico": "Estagiário de TI na CEST (2026-Atualmente); Aluno Pesquisador na FAPEMA (2025-2026); Desenvolvedor Full Stack na Centra (2025); Desenvolvedor Flutter na Star Colors (2024)",
-      "impacto": "A graduação no CEST foi o catalisador de sua carreira, permitindo o acesso a bolsas de pesquisa (FAPEMA) onde desenvolveu sistemas complexos (Projeto Chrono) e facilitando sua inserção no mercado de trabalho através de estágios internos e parcerias, consolidando sua transição de desenvolvedor mobile para uma visão full-stack.",
+      "ano_primeiro_emprego": "2023",
+      "cargo": "Desenvolvedor Mobile Flutter | Mobile Software Engineer",
+      "certificações": "Fundamentos da Linguagem de Programação Java (dio.me)",
+      "conclusões": "Felipe é um talento emergente da região Nordeste que utiliza o trabalho remoto para atuar em empresas de outros estados (SC). Seu perfil é marcado por uma transição rápida entre o início da graduação e a inserção no mercado de trabalho de alto nível.",
+      "empresa": "Multiplier Tecnologia",
+      "formação": "Bacharelado em Sistemas de Informação, Centro Universitário Santa Terezinha (CEST), 2022 - 2026 (em andamento)",
+      "histórico": "Iniciou sua trajetória técnica através de projetos acadêmicos e de extensão no CEST, como o desenvolvimento do sistema 'Chrono' no Escritório-Escola da instituição. Evoluiu para o mercado de trabalho corporativo na Multiplier Tecnologia, onde atua no desenvolvimento de interfaces fluidas e escaláveis com Flutter, além de integrações com IA e backend em Java.",
+      "impacto": "A graduação no CEST foi o catalisador de sua carreira, proporcionando o ambiente prático (Escritório-Escola) necessário para transitar da teoria acadêmica para o desenvolvimento de software profissional. A participação em projetos de iniciação científica e desenvolvimento interno na faculdade permitiu que ele construísse um portfólio sólido (GitHub) que atraiu oportunidades em empresas de tecnologia como a Multiplier.",
       "localização": "São Luís, Maranhão, Brasil",
       "nome": "Felipe Somaycon",
-      "observações_busca": "Além da URL primária do LinkedIn, foi analisado o perfil do GitHub (Somaycon) para validar competências técnicas e repositórios, e realizadas buscas que confirmaram sua participação em eventos da comunidade de tecnologia local.",
-      "primeiro_emprego": "Desenvolvedor Flutter na Star Colors",
-      "primeiro_emprego_ano": 2024,
-      "regime_trabalho": "Presencial (CEST), demais experiências anteriores sugerem modelos híbridos/remotos",
-      "resumo": "Desenvolvedor focado em Flutter e Dart, com sólida base em Java (Spring Boot) e Python (FastAPI/Flask). Experiência em migração de gerência de estado, integração de IA e arquitetura de sistemas escaláveis. Ativo na comunidade técnica e em projetos de pesquisa acadêmica.",
-      "tecnologias": "Flutter, Dart, Java, Spring Boot, Python, FastAPI, Flask, Go, Next.js, TypeScript, MySQL, Bloc/Cubit, Clean Architecture",
-      "tempo_insercao_anos": -2,
-      "tempo_insercao_meses": -24,
-      "trilha_carreira": [
-        "Estagiário"
-      ],
-      "área": "Desenvolvimento Mobile (Flutter/Dart) e Full Stack (Java/Spring, Python/FastAPI)"
+      "observações_busca": "Foram cruzados dados do perfil primário do LinkedIn com o histórico de repositórios no GitHub (Somaycon) e registros de projetos acadêmicos no CEST. A discrepância entre a localização da empresa (SC) e a residência/estudo do aluno (MA) confirma o regime de trabalho remoto.",
+      "primeiro_emprego": "Desenvolvedor no Escritório-Escola CEST (Projetos de Extensão/Desenvolvimento)",
+      "primeiro_emprego_ano": 2023,
+      "regime_trabalho": "Home Office",
+      "resumo": "Desenvolvedor Mobile especializado em Flutter e Dart, com sólida base em Clean Code e arquiteturas modernas (Bloc, Cubit, MobX). Demonstra perfil proativo com forte presença no GitHub e experiência em migração de estados complexos e integração de funcionalidades de Inteligência Artificial em aplicativos móveis.",
+      "tecnologias": "Flutter, Dart, Java, Spring Boot, Next.js, MobX, Bloc, Cubit, RESTful APIs, Git",
+      "tempo_insercao_anos": -3,
+      "tempo_insercao_meses": -36,
+      "trilha_carreira": [],
+      "área": "Desenvolvimento de Software Mobile e Full Stack"
     },
     "networks": [
       "LinkedIn"
@@ -71,7 +69,7 @@
     "network_urls": {
       "LinkedIn": "https://www.linkedin.com/in/somaycon/"
     },
-    "saved_at": "2026-05-14 13:33:09"
+    "saved_at": "2026-05-19 09:46:01"
   },
   {
     "id": 1778002290037,

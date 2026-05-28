@@ -13,6 +13,7 @@ import json
 import re
 from datetime import datetime
 from pathlib import Path
+from supabase import create_client, Client
 
 # Força encoding UTF-8 no Windows para suportar emojis nos prints
 if sys.stdout.encoding != 'utf-8':
@@ -20,21 +21,21 @@ if sys.stdout.encoding != 'utf-8':
 if sys.stderr.encoding != 'utf-8':
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-load_dotenv()
+load_dotenv(override=True)
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'farejador-secret-key'
 
-# Diretório para armazenar dados dos alunos
-DADOS_DIR = Path('dados')
-DADOS_DIR.mkdir(exist_ok=True)
-STUDENTS_FILE = DADOS_DIR / 'alunos.json'
+# Inicializa o Supabase (Dica: Use a SERVICE_ROLE_KEY no .env para ignorar o RLS no backend)
+supabase_url = os.environ.get("SUPABASE_URL")
+supabase_key = os.environ.get("SUPABASE_KEY")
+supabase: Client = create_client(supabase_url, supabase_key)
 
 # Variável global para armazenar status da tarefa
 task_status = {
     'running': False,
     'progress': 'Aguardando análise...',
-    'extracted_content': None,  # Conteúdo JSON extraído e formatado
+    'extracted_content': None,
     'error': None,
     'student_data': {}
 }
@@ -81,16 +82,6 @@ def garantir_chrome_debug():
     raise TimeoutError("Chrome debug não respondeu na porta 9222.")
 
 def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
-    """
-    Mantém apenas enriquecimentos úteis para relatório:
-    - Time-to-Hire
-    - Trilha de carreira
-    - Região profissional
-    - Regime de trabalho
-
-    Removido: nivel_carreira, skills_detectadas e skills_gap,
-    porque esses campos estavam repetindo informações já presentes no perfil.
-    """
     if not dados:
         return dados
 
@@ -105,9 +96,6 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
         str(dados.get("primeiro_emprego", "")),
     ]).lower()
 
-    # -----------------------------
-    # 1. Time-to-Hire
-    # -----------------------------
     tempo_insercao_anos = None
     tempo_insercao_meses = None
     primeiro_emprego_ano = None
@@ -137,9 +125,6 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     dados["tempo_insercao_anos"] = tempo_insercao_anos
     dados["tempo_insercao_meses"] = tempo_insercao_meses
 
-    # -----------------------------
-    # 2. Trilha de carreira simples
-    # -----------------------------
     trilha = []
 
     if "estagi" in texto:
@@ -158,7 +143,6 @@ def enriquecer_dados_perfil(dados, ano_graduacao_str=""):
     return dados
 
 def run_agent_task(task, student_info=None):
-    """Executa o agente em uma thread separada com event loop própria"""
     global task_status
     
     def run_in_new_loop():
@@ -173,7 +157,6 @@ def run_agent_task(task, student_info=None):
             task_status['error'] = None
             task_status['student_data'] = student_info or {}
             
-            # Constrói prompt SIMPLES e direto
             enhanced_task = f"""
 Você é um assistente investigativo que analisa perfis profissionais.
 
@@ -245,22 +228,21 @@ IMPORTANTE:
 """
             
             llm = ChatGoogle(model="gemini-flash-latest")
-
             cdp_url = garantir_chrome_debug()
             browser = Browser(cdp_url=cdp_url)
 
             agent = Agent(
-            task=enhanced_task,
-            llm=llm,
-            browser=browser
-                        )
+                task=enhanced_task,
+                llm=llm,
+                browser=browser,
+                max_steps=10,
+            )
             
             task_status['progress'] = 'Agente em execução - Analisando redes sociais...'
             
             timestamp_gemini_inicio = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             print(f"📝 ENVIANDO PARA AGENT - {timestamp_gemini_inicio}")
             
-            # Executa o agente usando asyncio com nova event loop
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             try:
@@ -271,22 +253,17 @@ IMPORTANTE:
             timestamp_gemini_fim = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             print(f"✅ RESPOSTA RECEBIDA - {timestamp_gemini_fim}\n")
             
-            # Processa resultado - pode ser AgentHistoryList ou dict
             print(f"📋 TIPO DO RESULTADO: {type(result)}")
             
-            # Extrai todas as informações disponíveis
             all_text = []
             
             if hasattr(result, 'all_results'):
                 print(f"✅ Detectado AgentHistoryList com {len(result.all_results)} resultados")
-                
                 for i, action_result in enumerate(result.all_results):
-                    # Coleta long_term_memory e extracted_content
                     if hasattr(action_result, 'long_term_memory') and action_result.long_term_memory:
                         memory = str(action_result.long_term_memory).strip()
                         if memory:
                             all_text.append(memory)
-                    
                     if hasattr(action_result, 'extracted_content') and action_result.extracted_content:
                         content = str(action_result.extracted_content).strip()
                         if content:
@@ -301,15 +278,12 @@ IMPORTANTE:
             print(f"{'='*80}\n")
             
             task_status['progress'] = 'Extractando dados estruturados...'
-            
-            # PRIMEIRO: Tenta extrair a seção Final Result/RESULTADO_ANALISE
             print(f"🔍 Buscando seção RESULTADO_ANALISE...")
             resultado_section = extract_final_result(result_text)
             
             if resultado_section:
                 print(f"   ✅ Seção encontrada! Parseando...")
                 extracted_json = parse_resultado_analise(resultado_section)
-                
                 if extracted_json:
                     print(f"   ✅ Dados parseados com sucesso!")
                 else:
@@ -320,13 +294,9 @@ IMPORTANTE:
                 extracted_json = extract_json_from_text(result_text)
             
             if extracted_json and isinstance(extracted_json, dict):
-                # ENRIQUECENDO OS DADOS AQUI 👇
                 dados_enriquecidos = enriquecer_dados_perfil(extracted_json)
-                
                 timestamp_sucesso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 print(f"\n✅ Dados estruturados extraídos com sucesso! - {timestamp_sucesso}")
-                
-                # ... (seus prints continuam iguais) ...
                 
                 task_status['extracted_content'] = dados_enriquecidos
                 task_status['error'] = None
@@ -336,10 +306,7 @@ IMPORTANTE:
                 parsed_result = parse_resultado_analise(extracted_json)
                 if parsed_result and isinstance(parsed_result, dict):
                     print(f"   ✅ String parseada com sucesso!")
-                    
-                    # ENRIQUECENDO OS DADOS AQUI 👇
                     dados_enriquecidos = enriquecer_dados_perfil(parsed_result)
-                    
                     task_status['extracted_content'] = dados_enriquecidos
                     task_status['error'] = None
                 else:
@@ -347,7 +314,6 @@ IMPORTANTE:
                     task_status['extracted_content'] = None
                     task_status['error'] = 'Erro ao estruturar dados'
             else:
-                # Se não conseguiu extrair, marca erro
                 timestamp_erro = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 print(f"\n❌ Falha na extração de dados estruturados - {timestamp_erro}")
                 task_status['error'] = 'Não foi possível extrair dados estruturados'
@@ -371,129 +337,81 @@ IMPORTANTE:
             task_status['progress'] = f'Erro durante análise ({timestamp_erro})'
             task_status['running'] = False
     
-    # Cria e inicia thread com nova event loop
     thread = threading.Thread(target=run_in_new_loop)
     thread.daemon = False
     thread.start()
     return thread
 
 def extract_final_result(text):
-    """Extrai especificamente a seção RESULTADO_ANALISE do Final Result"""
     try:
-        # Procura por "📄 Final Result:" ou "Final Result:"
         patterns = ["📄 Final Result:", "Final Result:", "RESULTADO_ANALISE:"]
-        
         for pattern in patterns:
             if pattern in text:
                 print(f"   ✅ Encontrado padrão: {pattern}")
                 start_idx = text.find(pattern)
-                
-                # Se encontrou "Final Result:", pega o que vem depois
                 if "Final Result:" in pattern:
                     start_idx = text.find("RESULTADO_ANALISE:", start_idx)
                     if start_idx == -1:
                         continue
-                
-                # Procura pelo FIM_RESULTADO
                 end_idx = text.find("FIM_RESULTADO", start_idx)
                 if end_idx == -1:
                     end_idx = len(text)
-                
                 section = text[start_idx:end_idx].strip()
                 return section
-        
         return None
     except Exception as e:
         print(f"   ❌ Erro ao extrair Final Result: {e}")
         return None
 
 def parse_resultado_analise(section_text):
-    """Parse da seção RESULTADO_ANALISE em um dicionário - Robusto para campos concatenados"""
     try:
         import re
-        
         info = {
-        "nome": None,
-        "cargo": None,
-        "empresa": None,
-        "localização": None,
-        "área": None,
-        "formação": None,
-        "histórico": None,
-        "certificações": None,
-        "impacto": None,
-        "redes_analisadas": None,
-        "resumo": None,
-        "conclusões": None,
-        "primeiro_emprego": None,
-        "ano_primeiro_emprego": None,
-        "tecnologias": None,
-        "regime_trabalho": None,
-        "observações_busca": None,
-    }
+            "nome": None, "cargo": None, "empresa": None, "localização": None,
+            "área": None, "formação": None, "histórico": None, "certificações": None,
+            "impacto": None, "redes_analisadas": None, "resumo": None, "conclusões": None,
+            "primeiro_emprego": None, "ano_primeiro_emprego": None, "tecnologias": None,
+            "regime_trabalho": None, "observações_busca": None,
+        }
         
-        # Remove "RESULTADO_ANALISE:" do início
         if section_text.startswith("RESULTADO_ANALISE:"):
             section_text = section_text[len("RESULTADO_ANALISE:"):].strip()
         
-        # Lista de chaves válidas em ordem de prioridade (para encontrar campos)
         chaves_validas = list(info.keys())
-        
-        # Padrão para encontrar campos e seus valores
-        # Procura por "chave:" seguido de qualquer coisa até a próxima chave ou FIM
         pattern = r'(\w+):\s*([^:]*?)(?=(?:' + '|'.join(re.escape(k) + ':' for k in chaves_validas) + '|FIM_RESULTADO|$))'
-        
         matches = re.finditer(pattern, section_text, re.IGNORECASE | re.DOTALL)
         
         for match in matches:
             key = match.group(1).strip().lower()
             value = match.group(2).strip()
-            
-            # Limpa quebras de linha extras dentro do valor
             value = re.sub(r'\s+', ' ', value).strip()
-            
             if key in info and value and value.lower() != "não encontrado":
                 info[key] = value
         
-        # Se o método regex não funcionou bem, tenta método alternativo (linha por linha com fuzzy matching)
         if not any(info.values()):
             print(f"   ℹ️ Método regex retornou vazio, tentando parse linha-por-linha...")
-            
             lines = section_text.split('\n')
             current_key = None
             current_value = []
-            
             for line in lines:
                 line = line.strip()
-                if not line:
-                    continue
-                
-                # Verifica se linha começa com uma chave conhecida
+                if not line: continue
                 found_key = False
                 for valid_key in chaves_validas:
                     if line.lower().startswith(valid_key + ':'):
-                        # Salva valor anterior
                         if current_key and current_value:
                             info[current_key] = ' '.join(current_value).strip()
-                        
-                        # Extrai novo key/value
                         parts = line.split(':', 1)
                         current_key = parts[0].strip().lower()
                         current_value = [parts[1].strip()] if len(parts) > 1 else []
                         found_key = True
                         break
-                
                 if not found_key and current_key:
-                    # Continuação de valor multi-linha
                     current_value.append(line)
-            
-            # Salva último valor
             if current_key and current_value:
                 info[current_key] = ' '.join(current_value).strip()
         
-        # Remove valores vazios ou inválidos
         info = {k: v for k, v in info.items() if v and v.lower() != "não encontrado" and len(str(v)) > 2}
-        
         return info if info else None
         
     except Exception as e:
@@ -503,39 +421,23 @@ def parse_resultado_analise(section_text):
         return None
 
 def extract_info_from_agent_history(result_text):
-    """Extrai informações profissionais do histórico do agente"""
     try:
         print(f"\n📋 ANALISANDO HISTÓRICO DO AGENTE...")
         print(f"   Tamanho do texto: {len(result_text)} chars")
-        
         info = {
-            "nome": None,
-            "cargo": None,
-            "empresa": None,
-            "localização": None,
-            "área": None,
-            "formação": None,
-            "histórico": [],
-            "certificações": [],
-            "impacto": None,
-            "redes_analisadas": [],
-            "resumo": None,
-            "conclusões": None
+            "nome": None, "cargo": None, "empresa": None, "localização": None,
+            "área": None, "formação": None, "histórico": [], "certificações": [],
+            "impacto": None, "redes_analisadas": [], "resumo": None, "conclusões": None
         }
         
-        # Procura pela seção RESULTADO_ANALISE
         if "RESULTADO_ANALISE:" in result_text:
             print(f"   ✅ Encontrada seção RESULTADO_ANALISE")
             start_idx = result_text.find("RESULTADO_ANALISE:")
             end_idx = result_text.find("FIM_RESULTADO", start_idx)
-            
-            if end_idx == -1:
-                end_idx = len(result_text)
-            
+            if end_idx == -1: end_idx = len(result_text)
             section = result_text[start_idx:end_idx]
             print(f"   📄 Seção contém {len(section)} chars")
             
-            # Parse linha por linha
             lines = section.split('\n')
             for line in lines:
                 if ':' in line and len(line.strip()) > 3:
@@ -543,87 +445,55 @@ def extract_info_from_agent_history(result_text):
                     if len(parts) == 2:
                         key = parts[0].strip().lower()
                         value = parts[1].strip()
-                        
-                        if not value or value == "não encontrado":
-                            continue
+                        if not value or value == "não encontrado": continue
                         
                         if key == "nome" and value and len(value) < 100:
                             info["nome"] = value
-                            print(f"   ✓ Nome: {value}")
                         elif key == "cargo" and value and len(value) < 100:
                             info["cargo"] = value
-                            print(f"   ✓ Cargo: {value}")
                         elif key == "empresa" and value and len(value) < 100:
                             info["empresa"] = value
-                            print(f"   ✓ Empresa: {value}")
                         elif key == "localização" and value and len(value) < 100:
                             info["localização"] = value
-                            print(f"   ✓ Localização: {value}")
                         elif key == "área" and value and len(value) < 200:
                             info["área"] = value
-                            print(f"   ✓ Área: {value[:50]}...")
                         elif key == "formação" and value and len(value) < 200:
                             info["formação"] = value
-                            print(f"   ✓ Formação: {value[:50]}...")
                         elif key == "impacto" and value and len(value) < 500:
                             info["impacto"] = value
-                            print(f"   ✓ Impacto: {value[:50]}...")
                         elif key == "resumo" and value and len(value) < 500:
                             info["resumo"] = value
-                            print(f"   ✓ Resumo: {value[:50]}...")
                         elif key == "conclusões" and value and len(value) < 500:
                             info["conclusões"] = value
-                            print(f"   ✓ Conclusões: {value[:50]}...")
                         elif key == "redes_analisadas" and value:
                             redes = [r.strip() for r in value.split(',') if r.strip()]
-                            if redes:
-                                info["redes_analisadas"] = redes
-                                print(f"   ✓ Redes: {redes}")
+                            if redes: info["redes_analisadas"] = redes
                         elif key == "histórico" and value and len(value) < 300:
                             info["histórico"] = [{"experiência": value}]
-                            print(f"   ✓ Histórico: {value[:50]}...")
                         elif key == "certificações" and value and len(value) < 300:
                             info["certificações"] = [{"nome": value}]
-                            print(f"   ✓ Certificações: {value[:50]}...")
-            
             return info if any(info.values()) else None
         
-        # Se não encontrou seção estruturada, tenta extrair de outras formas
         print(f"   ℹ️ Seção RESULTADO_ANALISE não encontrada")
+        if "linkedin.com" in result_text.lower(): info["redes_analisadas"].append("LinkedIn")
+        if "github.com" in result_text.lower(): info["redes_analisadas"].append("GitHub")
         
-        # Extrai URLs visitadas (redes analisadas)
-        if "linkedin.com" in result_text.lower():
-            info["redes_analisadas"].append("LinkedIn")
-        if "github.com" in result_text.lower():
-            info["redes_analisadas"].append("GitHub")
-        
-        # Procura por padrões simples
         import re
-        
-        # Padrões para cargo
         cargo_pattern = r'(?:Senior|Junior|Mid-level|Manager|Lead|Developer|Engineer|Analyst|Designer|Architect|Developer|DevOps|Data Scientist|Product|Project)\s+(?:Software|Frontend|Backend|Full[- ]?Stack|Web|Mobile|Cloud|Data|ML|QA)?[^,\n]+'
         match = re.search(cargo_pattern, result_text, re.IGNORECASE)
         if match and not info["cargo"]:
             value = match.group(0).strip()
-            if len(value) < 100:
-                info["cargo"] = value
-                print(f"   ✓ Cargo (padrão): {value}")
+            if len(value) < 100: info["cargo"] = value
         
-        # Padrões para empresa
         empresas = r'(?:Google|Microsoft|Apple|Amazon|Meta|Facebook|LinkedIn|GitHub|IBM|Oracle|Accenture|Deloitte|PwC|EY|Capgemini|Cognizant|Infosys|TCS|Wipro|HCL)'
         match = re.search(empresas, result_text, re.IGNORECASE)
         if match and not info["empresa"]:
-            value = match.group(0).strip()
-            info["empresa"] = value
-            print(f"   ✓ Empresa (padrão): {value}")
+            info["empresa"] = match.group(0).strip()
         
-        # Padrões para localização
         cidades = r'(?:São Paulo|Rio de Janeiro|Belo Horizonte|Brasília|Salvador|Recife|Porto Alegre|Curitiba|Manaus|Fortaleza|São Luís|Maceió|João Pessoa|Natal|Teresina|Campo Grande|Aracaju|Palmas|New York|San Francisco|London|Toronto|Vancouver|Sydney|Toronto)'
         match = re.search(cidades, result_text, re.IGNORECASE)
         if match and not info["localização"]:
-            value = match.group(0).strip()
-            info["localização"] = value
-            print(f"   ✓ Localização (padrão): {value}")
+            info["localização"] = match.group(0).strip()
         
         return info if any(info.values()) else None
         
@@ -634,39 +504,22 @@ def extract_info_from_agent_history(result_text):
         return None
 
 def extract_json_from_text(text):
-    """Extrai JSON válido de um texto que pode conter outras informações"""
     try:
-        # Primeiro tenta extrair Final Result e fazer parse
         final_result = extract_final_result(text)
         if final_result:
-            print(f"✅ Seção Final Result encontrada, parseando...")
             parsed = parse_resultado_analise(final_result)
-            if parsed and isinstance(parsed, dict):
-                print(f"✅ RESULTADO_ANALISE parseado com sucesso")
-                return parsed
+            if parsed and isinstance(parsed, dict): return parsed
         
-        # Se não encontrou Final Result, tenta extrair o primeiro JSON válido encontrado
-        # Procura pelo primeiro {
         start_idx = text.find('{')
         if start_idx == -1:
-            print(f"❌ Nenhum {{ encontrado no texto")
-            print(f"🔄 Tentando extrair informações do histórico do agente...")
-            
-            # Se não encontrou JSON, tenta extrair do histórico do agente
             history_info = extract_info_from_agent_history(text)
-            if history_info and isinstance(history_info, dict):
-                print(f"✅ Informações extraídas do histórico do agente")
-                return history_info
-            
+            if history_info and isinstance(history_info, dict): return history_info
             return None
         
-        # Conta braces para encontrar o fim do JSON
         brace_count = 0
         end_idx = -1
-        
         for i in range(start_idx, len(text)):
-            if text[i] == '{':
-                brace_count += 1
+            if text[i] == '{': brace_count += 1
             elif text[i] == '}':
                 brace_count -= 1
                 if brace_count == 0:
@@ -674,54 +527,32 @@ def extract_json_from_text(text):
                     break
         
         if end_idx == -1:
-            print(f"❌ Não foi possível encontrar o }} correspondente")
-            print(f"🔄 Tentando extrair informações do histórico do agente...")
-            
-            # Se não conseguiu parsear JSON, tenta do histórico
             history_info = extract_info_from_agent_history(text)
-            if history_info and isinstance(history_info, dict):
-                print(f"✅ Informações extraídas do histórico do agente")
-                return history_info
-            
+            if history_info and isinstance(history_info, dict): return history_info
             return None
         
         json_str = text[start_idx:end_idx + 1]
-        
         try:
             parsed = json.loads(json_str)
-            if isinstance(parsed, dict):
-                print(f"✅ JSON extraído com sucesso. Campos: {list(parsed.keys())}")
-                return parsed
+            if isinstance(parsed, dict): return parsed
         except json.JSONDecodeError as e:
-            print(f"❌ Erro ao fazer parse JSON: {e}")
-            print(f"🔄 Tentando extrair informações do histórico do agente...")
-            
-            # Se não conseguiu parsear, tenta do histórico
             history_info = extract_info_from_agent_history(text)
-            if history_info and isinstance(history_info, dict):
-                print(f"✅ Informações extraídas do histórico do agente")
-                return history_info
-            
-            print(f"JSON string (primeiros 500 chars): {json_str[:500]}")
+            if history_info and isinstance(history_info, dict): return history_info
             return None
         
         return None
-        
     except Exception as e:
         print(f"❌ Erro ao extrair JSON: {e}")
         return None
 
 @app.route('/')
 def index():
-    """Página inicial"""
     return render_template('index.html')
 
 @app.route('/api/execute', methods=['POST'])
 def execute_task():
-    """Executa uma tarefa de monitoramento de ex-aluno"""
     data = request.json
     
-    # Dados do ex-aluno
     student_name = data.get('student_name', '')
     student_email = data.get('student_email', '')
     graduation_year = data.get('graduation_year', '')
@@ -735,7 +566,6 @@ def execute_task():
     if task_status['running']:
         return jsonify({'error': 'Uma análise já está em execução'}), 409
     
-    # Constrói a lista de redes sociais com URLs
     networks_info = []
     for network in social_networks:
         if network in network_urls:
@@ -745,7 +575,6 @@ def execute_task():
     
     networks_str = '\n'.join(networks_info)
     
-    # Constrói tarefa personalizada
     task = f"""
     Busque informações públicas sobre {student_name} nos seguintes perfis/redes sociais:
     
@@ -779,7 +608,6 @@ def execute_task():
         'network_urls': network_urls
     }
     
-    # Inicia o agente em uma thread separada
     timestamp_inicio = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"\n{'='*80}")
     print(f"📡 REQUISIÇÃO RECEBIDA - {timestamp_inicio}")
@@ -793,7 +621,6 @@ def execute_task():
 
 @app.route('/api/status', methods=['GET'])
 def get_status():
-    """Retorna o status atual da tarefa"""
     response = {
         'running': task_status.get('running', False),
         'progress': task_status.get('progress', 'Aguardando análise...'),
@@ -801,12 +628,10 @@ def get_status():
         'error': task_status.get('error'),
         'student_data': task_status.get('student_data', {})
     }
-    print(f"[DEBUG] /api/status chamado - Response: {response}")
     return jsonify(response)
 
 @app.route('/api/clear', methods=['POST'])
 def clear_status():
-    """Limpa o status"""
     global task_status
     task_status = {
         'running': False,
@@ -817,40 +642,14 @@ def clear_status():
     }
     return jsonify({'message': 'Status limpo'})
 
-def load_students():
-    """Carrega lista de alunos salvos"""
-    try:
-        if STUDENTS_FILE.exists():
-            with open(STUDENTS_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-    except Exception as e:
-        print(f"❌ Erro ao carregar alunos: {e}")
-    return []
-
-def save_students(students):
-    """Salva lista de alunos"""
-    try:
-        with open(STUDENTS_FILE, 'w', encoding='utf-8') as f:
-            json.dump(students, f, indent=2, ensure_ascii=False)
-        return True
-    except Exception as e:
-        print(f"❌ Erro ao salvar alunos: {e}")
-        return False
-
 @app.route('/api/save', methods=['POST'])
 def save_student():
-    """Salva as informações extraídas de um aluno"""
     try:
         data = request.get_json()
         
-        # Valida dados obrigatórios
         if not data.get('student_name'):
             return jsonify({'success': False, 'message': 'Nome do aluno é obrigatório'}), 400
         
-        if not data.get('extracted_content'):
-            return jsonify({'success': False, 'message': 'Nenhuma informação foi extraída ainda'}), 400
-        
-        # Limpa \n e espaços extras dos valores extraídos
         extracted = data.get('extracted_content', {})
         if isinstance(extracted, dict):
             for key, value in extracted.items():
@@ -858,63 +657,51 @@ def save_student():
                     value = value.replace('\\\\n', '').replace('\\n', '').strip()
                     extracted[key] = value
 
-        # 👇 NOVO: Chama a função de enriquecimento AQUI, antes de salvar no banco/arquivo
         graduation_year = data.get('graduation_year', '')
         extracted = enriquecer_dados_perfil(extracted, graduation_year)
         
-        # Cria registro do aluno (continua normal)
         student_record = {
-            'id': int(datetime.now().timestamp() * 1000),  # ID único baseado em timestamp
             'student_name': data.get('student_name'),
             'student_email': data.get('student_email'),
             'graduation_year': data.get('graduation_year'),
             'course': data.get('course'),
             'extracted_content': extracted,
-            'networks': data.get('networks', []),
-            'network_urls': data.get('network_urls', {}),
-            'saved_at': datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            'networks': data.get('networks', data.get('social_networks', [])),
+            'network_urls': data.get('network_urls', {})
         }
         
-        # Carrega alunos existentes
-        students = load_students()
+        existing = supabase.table('alunos').select('id').ilike('student_name', student_record['student_name']).execute()
         
-        # Verifica se aluno já existe
-        existing_index = next((i for i, s in enumerate(students) if s['student_name'].lower() == student_record['student_name'].lower()), None)
-        
-        if existing_index is not None:
-            # Atualiza registro existente
-            students[existing_index] = student_record
+        if len(existing.data) > 0:
+            student_id = existing.data[0]['id']
+            supabase.table('alunos').update(student_record).eq('id', student_id).execute()
             message = f"✅ Informações de {student_record['student_name']} atualizadas com sucesso!"
         else:
-            # Adiciona novo registro
-            students.append(student_record)
+            supabase.table('alunos').insert(student_record).execute()
             message = f"✅ Informações de {student_record['student_name']} salvas com sucesso!"
         
-        # Salva arquivo
-        if save_students(students):
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            print(f"\n{message} - {timestamp}")
-            print(f"Total de alunos salvos: {len(students)}")
-            
-            return jsonify({
-                'success': True,
-                'message': message,
-                'total_students': len(students)
-            }), 200
-        else:
-            return jsonify({'success': False, 'message': 'Erro ao salvar dados'}), 500
+        count_response = supabase.table('alunos').select('*', count='exact').execute()
+        total = count_response.count if count_response.count else 0
+        
+        print(f"\n{message}")
+        
+        return jsonify({
+            'success': True,
+            'message': message,
+            'total_students': total
+        }), 200
             
     except Exception as e:
-        print(f"❌ Erro no /api/save: {type(e).__name__}: {e}")
+        print(f"❌ Erro no /api/save: {e}")
         import traceback
         traceback.print_exc()
         return jsonify({'success': False, 'message': f'Erro: {str(e)}'}), 500
 
 @app.route('/api/students', methods=['GET'])
 def get_students():
-    """Retorna lista de alunos salvos"""
     try:
-        students = load_students()
+        response = supabase.table('alunos').select('*').order('saved_at', desc=True).execute()
+        students = response.data
         return jsonify({
             'success': True,
             'students': students,
@@ -926,13 +713,10 @@ def get_students():
 
 @app.route('/api/students/<student_id>', methods=['GET'])
 def get_student(student_id):
-    """Retorna um aluno específico pelo ID"""
     try:
-        student_id = int(student_id)
-        students = load_students()
-        student = next((s for s in students if s['id'] == student_id), None)
-        if student:
-            return jsonify({'success': True, 'student': student}), 200
+        response = supabase.table('alunos').select('*').eq('id', student_id).execute()
+        if len(response.data) > 0:
+            return jsonify({'success': True, 'student': response.data[0]}), 200
         else:
             return jsonify({'success': False, 'message': 'Aluno não encontrado'}), 404
     except Exception as e:
@@ -941,31 +725,21 @@ def get_student(student_id):
 
 @app.route('/api/students/<student_id>', methods=['DELETE'])
 def delete_student(student_id):
-    """Deleta um aluno salvo"""
     try:
-        student_id = int(student_id)
-        students = load_students()
-        
-        # Encontra e remove aluno
-        students = [s for s in students if s['id'] != student_id]
-        
-        if save_students(students):
-            return jsonify({
-                'success': True,
-                'message': 'Aluno removido com sucesso',
-                'total_students': len(students)
-            }), 200
-        else:
-            return jsonify({'success': False, 'message': 'Erro ao remover aluno'}), 500
+        supabase.table('alunos').delete().eq('id', student_id).execute()
+        return jsonify({
+            'success': True,
+            'message': 'Aluno removido com sucesso'
+        }), 200
     except Exception as e:
         print(f"❌ Erro no DELETE /api/students: {e}")
         return jsonify({'success': False, 'message': str(e)}), 500
 
 @app.route('/api/relatorio', methods=['GET'])
 def get_relatorio():
-    """Retorna métricas para o relatório"""
     try:
-        students = load_students()
+        response = supabase.table('alunos').select('extracted_content').execute()
+        students = response.data
         
         if not students:
             return jsonify({
@@ -978,7 +752,6 @@ def get_relatorio():
                 'status': []
             }), 200
         
-       # Inicialização das variáveis para contagem
         total_alunos = len(students)
         mercado_trabalho = 0
         com_impacto = 0
@@ -988,28 +761,22 @@ def get_relatorio():
         for student in students:
             content = student.get('extracted_content', {})
             
-            # Conta alunos no mercado
             cargo = content.get('cargo', '').lower()
             empresa = content.get('empresa', '')
             if cargo and cargo != 'não encontrado':
                 mercado_trabalho += 1
             
-            # Conta com impacto direto
             impacto = content.get('impacto', '')
             if impacto and len(impacto) > 10 and impacto.lower() != 'não encontrado':
                 com_impacto += 1
             
-            # Conta áreas
             area = content.get('área', 'Não especificada')
             if area and area.lower() != 'não encontrado':
                 areas_count[area] = areas_count.get(area, 0) + 1
             
-            # Conta empresas
             if empresa and empresa.lower() != 'não encontrado':
                 empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
 
-        
-        # Prepara dados para gráficos
         areas_sorted = sorted(areas_count.items(), key=lambda x: x[1], reverse=True)
         empresas_sorted = sorted(empresas_count.items(), key=lambda x: x[1], reverse=True)[:10]
         

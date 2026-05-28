@@ -256,16 +256,21 @@ function updateStatusDisplay(status) {
         try {
             const dataCardsHtml = createDataCards(status.extracted_content);
             if (dataCardsHtml) {
+                // Verifica se o container acabou de ser exibido (transição de hidden para visível)
+                const wasHidden = analysisContainer.classList.contains('hidden');
+                
                 dataCardsContainer.innerHTML = dataCardsHtml;
                 analysisContainer.classList.remove('hidden');
 
-                // scroll suave pra mostrar resultado
-                setTimeout(() => {
-                    analysisContainer.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }, 200);
+                // scroll suave pra mostrar resultado apenas na primeira renderização
+                if (wasHidden) {
+                    setTimeout(() => {
+                        analysisContainer.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }, 200);
+                }
 
                 if (saveBtn) saveBtn.classList.remove('hidden');
 
