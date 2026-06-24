@@ -236,7 +236,7 @@ def run_analysis_task(student_info):
             
             # Executa a geração de conteúdo
             response = client.models.generate_content(
-                model='gemini-2.5-pro', # Pegando o modelo mais atualizado da sua lista
+                model='gemini-3.1-flash-lite', # Pegando o modelo mais atualizado da sua lista
                 contents=prompt
             )
             
