@@ -114,6 +114,10 @@ ANALISE_SCHEMA = {
                 "type": ["string", "null"],
                 "description": "Regime de trabalho, como presencial, remoto, híbrido, CLT, estágio ou autônomo, se houver evidência.",
             },
+            "insights": {
+                "type": ["string", "null"],
+                "description": "Principais insights da trajetória."
+            }
         },
         "required": [
             "nome",
@@ -132,6 +136,7 @@ ANALISE_SCHEMA = {
             "ano_primeiro_emprego",
             "tecnologias",
             "regime_trabalho",
+            "insights"
         ],
     },
 }
@@ -392,10 +397,70 @@ def enriquecer_dados_perfil(dados: Dict[str, Any], ano_graduacao_str: str = "") 
     dados["trilha_carreira"] = list(dict.fromkeys(trilha))
     return dados
 
+def calcular_scores(dados: Dict[str, Any]) -> Dict[str, Any]:
+    score_empregabilidade = 0
+    score_aderencia = 0
+
+    texto = " ".join(str(v) for v in dados.values()).lower()
+
+    indicadores = []
+
+    if dados.get("cargo"):
+        score_empregabilidade += 25
+        indicadores.append("Empregado")
+
+    if dados.get("empresa"):
+        score_empregabilidade += 15
+
+    if dados.get("tecnologias"):
+        score_empregabilidade += 15
+        score_aderencia += 20
+        indicadores.append("Tecnologias identificadas")
+
+    if any(t in texto for t in ["backend", "software", "dados", "api"]):
+        score_aderencia += 25
+        indicadores.append("Atua na área")
+
+    if any(t in texto for t in ["pesquisa", "científica", "cientifico"]):
+        score_aderencia += 15
+        indicadores.append("Pesquisa")
+
+    if any(t in texto for t in ["diretor", "coordenador", "líder", "lider"]):
+        score_empregabilidade += 10
+        indicadores.append("Liderança")
+
+    if dados.get("tempo_insercao_meses") is not None:
+        score_empregabilidade += 10
+
+    score_empregabilidade = min(score_empregabilidade, 100)
+    score_aderencia = min(score_aderencia, 100)
+
+    impacto = "Baixo"
+
+    media = (score_empregabilidade + score_aderencia) / 2
+
+    if media >= 80:
+        impacto = "Alto"
+    elif media >= 60:
+        impacto = "Médio"
+    else:
+        impacto = "Baixo"
+
+    dados["score_empregabilidade"] = score_empregabilidade
+    dados["score_aderencia"] = score_aderencia
+    dados["nivel_impacto"] = impacto
+    dados["indicadores"] = indicadores
+    dados["quantidade_indicadores"] = len(indicadores)
+    dados["media_score"] = round(
+    (score_empregabilidade + score_aderencia) / 2,
+    1
+)
+
+    return dados
 
 def montar_prompt_analise(student_info: Dict[str, Any], dados_str: str) -> str:
     return f"""
-Você é um especialista em carreira avaliando o impacto da graduação na trajetória deste profissional de TI.
+Você é um especialista em análise de egressos avaliando evidências de alinhamento entre formação acadêmica e trajetória profissional.
 
 ALUNO: {student_info.get('name')}
 E-MAIL: {student_info.get('email')}
@@ -423,7 +488,7 @@ def analisar_com_openai(student_info: Dict[str, Any], dados_consolidados: Dict[s
     prompt = montar_prompt_analise(student_info, dados_str)
 
     client = get_openai_client()
-    modelo = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
+    modelo = os.environ.get("OPENAI_MODEL", "gpt-5.5")
 
     response = client.chat.completions.create(
         model=modelo,
@@ -431,7 +496,7 @@ def analisar_com_openai(student_info: Dict[str, Any], dados_consolidados: Dict[s
             {
                 "role": "system",
                 "content": (
-                    "Você é um especialista em análise de egressos e carreira acadêmica. "
+                    "Você é um especialista em análise de egressos avaliando evidências de alinhamento entre a formação acadêmica e a trajetória profissional. "
                     "Analise apenas os dados fornecidos. Não invente informações. "
                     "Quando não houver evidência suficiente, retorne null. "
                     "Responda sempre em português do Brasil."
@@ -492,6 +557,8 @@ def run_analysis_task(student_info: Dict[str, Any]):
                 student_info.get("graduation_year", ""),
             )
 
+            extracted_content = calcular_scores(extracted_content)
+            
             update_task_status(
                 extracted_content=extracted_content,
                 running=False,
@@ -566,15 +633,19 @@ def save_student():
         if not student_name:
             return jsonify({"success": False, "message": "Nome do aluno é obrigatório"}), 400
 
+        conteudo = enriquecer_dados_perfil(
+            data.get("extracted_content", {}) or {},
+            data.get("graduation_year", ""),
+        )
+
+        conteudo = calcular_scores(conteudo)
+
         student_record = {
             "student_name": student_name,
             "student_email": data.get("student_email"),
             "graduation_year": data.get("graduation_year"),
             "course": data.get("course"),
-            "extracted_content": enriquecer_dados_perfil(
-                data.get("extracted_content", {}) or {},
-                data.get("graduation_year", ""),
-            ),
+            "extracted_content": conteudo,
             "networks": data.get("networks", data.get("social_networks", [])),
             "network_urls": data.get("network_urls", {}),
         }
@@ -618,29 +689,58 @@ def gerenciar_aluno(id):
     except Exception as exc:
         return jsonify({"success": False, "message": str(exc)}), 500
 
-
 @app.route("/api/relatorio", methods=["GET"])
 def get_relatorio():
     try:
         db = get_supabase_client()
         students = db.table("alunos").select("extracted_content").execute().data or []
-        mercado = 0
-        impacto = 0
+
         areas_count: Dict[str, int] = {}
         empresas_count: Dict[str, int] = {}
 
+        mercado = 0
+
+        impacto_alto = 0
+        impacto_medio = 0
+        impacto_baixo = 0
+
+        soma_empregabilidade = 0
+        soma_aderencia = 0
+
+        alunos_com_score = 0
+
         for student in students:
             content = student.get("extracted_content") or {}
+
             cargo = str(content.get("cargo", "")).strip().lower()
             empresa = str(content.get("empresa", "")).strip()
-            impacto_texto = str(content.get("impacto", "")).strip()
             area = str(content.get("área", "Não especificada")).strip() or "Não especificada"
 
             if cargo and cargo not in VALORES_NULOS:
                 mercado += 1
 
-            if len(impacto_texto) > 10 and impacto_texto.lower() not in VALORES_NULOS:
-                impacto += 1
+            score_empregabilidade = content.get("score_empregabilidade")
+            score_aderencia = content.get("score_aderencia")
+            nivel_impacto = content.get("nivel_impacto")
+
+            if isinstance(score_empregabilidade, (int, float)):
+                soma_empregabilidade += score_empregabilidade
+
+            if isinstance(score_aderencia, (int, float)):
+                soma_aderencia += score_aderencia
+
+            if (
+                isinstance(score_empregabilidade, (int, float))
+                and isinstance(score_aderencia, (int, float))
+            ):
+                alunos_com_score += 1
+
+            if nivel_impacto == "Alto":
+                impacto_alto += 1
+            elif nivel_impacto == "Médio":
+                impacto_medio += 1
+            else:
+                impacto_baixo += 1
 
             if area.lower() not in VALORES_NULOS:
                 areas_count[area] = areas_count.get(area, 0) + 1
@@ -648,25 +748,66 @@ def get_relatorio():
             if empresa and empresa.lower() not in VALORES_NULOS:
                 empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
 
+        media_empregabilidade = (
+            round(soma_empregabilidade / alunos_com_score, 1)
+            if alunos_com_score > 0
+            else 0
+        )
+
+        media_aderencia = (
+            round(soma_aderencia / alunos_com_score, 1)
+            if alunos_com_score > 0
+            else 0
+        )
+
         return jsonify(
             {
                 "success": True,
+
                 "total_alunos": len(students),
+
                 "mercado_trabalho": mercado,
-                "com_impacto": impacto,
+
+                "media_empregabilidade": media_empregabilidade,
+                "media_aderencia": media_aderencia,
+
+                "impacto_alto": impacto_alto,
+                "impacto_medio": impacto_medio,
+                "impacto_baixo": impacto_baixo,
+
                 "areas": [
-                    {"area": area, "count": count}
-                    for area, count in sorted(areas_count.items(), key=lambda item: item[1], reverse=True)
+                    {
+                        "area": area,
+                        "count": count
+                    }
+                    for area, count in sorted(
+                        areas_count.items(),
+                        key=lambda item: item[1],
+                        reverse=True
+                    )
                 ],
+
                 "empresas": [
-                    {"empresa": empresa, "count": count}
-                    for empresa, count in sorted(empresas_count.items(), key=lambda item: item[1], reverse=True)[:10]
-                ],
+                    {
+                        "empresa": empresa,
+                        "count": count
+                    }
+                    for empresa, count in sorted(
+                        empresas_count.items(),
+                        key=lambda item: item[1],
+                        reverse=True
+                    )[:10]
+                ]
             }
         ), 200
+
     except Exception as exc:
-        return jsonify({"success": False, "message": str(exc)}), 500
-
-
+        return jsonify(
+            {
+                "success": False,
+                "message": str(exc)
+            }
+        ), 500
+    
 if __name__ == "__main__":
-    app.run(debug=True, port=int(os.environ.get("PORT", 5000)))
+    app.run(debug=True, use_reloader=False, port=int(os.environ.get("PORT", 5000)))

@@ -114,13 +114,31 @@ if (addNetworkBtn) {
 }
 
 // Criar cards de dados estruturados com ícones Lucide
+//
+// Layout dividido em 2 blocos para evitar "buracos" visuais:
+// 1) quick-facts-grid -> dados curtos (nome, cargo, empresa...), em linha, altura natural
+// 2) detail-cards-grid -> textos longos (formação, resumo, impacto...), em colunas
+//    estilo masonry, onde cada card tem só a altura que o próprio conteúdo precisa
 function createDataCards(data) {
-    let html = '';
-
     if (!data || typeof data !== 'object') return '';
 
-    // Função auxiliar para gerar cards
-    const buildCard = (cssClass, icon, title, content) => {
+    let quickFactsHtml = '';
+    let detailHtml = '';
+
+    // Card curto e compacto (uma linha de contexto, ex: Cargo, Empresa, Localização)
+    const buildQuickFact = (cssClass, icon, label, value) => {
+        return `
+        <div class="quick-fact ${cssClass}">
+            <div class="qf-icon"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i></div>
+            <div class="min-w-0">
+                <p class="qf-label">${label}</p>
+                <p class="qf-value">${value}</p>
+            </div>
+        </div>`;
+    };
+
+    // Card de análise, com altura livre (texto longo, listas, parágrafos)
+    const buildDetailCard = (cssClass, icon, title, content) => {
         return `
         <div class="data-card ${cssClass}">
             <h4 class="flex items-center gap-2">
@@ -130,34 +148,55 @@ function createDataCards(data) {
         </div>`;
     };
 
+    // Lista de itens em formato de badge/tag (skills, certificações, redes)
+    const buildTags = (items, tagClass = 'bg-slate-100 text-slate-700 border-slate-200') => {
+        return `<div class="flex flex-wrap gap-1.5 mt-1">${items.map(i =>
+            `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${tagClass}">${i}</span>`
+        ).join('')}</div>`;
+    };
+
+    // ===================== QUICK FACTS (dados objetivos e curtos) =====================
     if (data.nome || data.name) {
         const name = String(data.nome || data.name).trim();
-        if (name) html += buildCard('', 'user', 'Nome', `<p>${name}</p>`);
+        if (name) quickFactsHtml += buildQuickFact('career', 'user', 'Nome', name);
     }
 
     if (data.cargo || data.current_position || data.position) {
         const position = String(data.cargo || data.current_position || data.position).trim();
-        if (position) html += buildCard('career', 'briefcase', 'Cargo Atual', `<p>${position}</p>`);
+        if (position) quickFactsHtml += buildQuickFact('career', 'briefcase', 'Cargo Atual', position);
     }
 
     if (data.empresa || data.company || data.current_company) {
         const company = String(data.empresa || data.company || data.current_company).trim();
-        if (company) html += buildCard('career', 'building', 'Empresa', `<p>${company}</p>`);
+        if (company) quickFactsHtml += buildQuickFact('career', 'building', 'Empresa', company);
     }
 
     if (data.área || data.area || data.field) {
         const field = String(data.área || data.area || data.field).trim();
-        if (field) html += buildCard('career', 'target', 'Área de Atuação', `<p>${field}</p>`);
+        if (field) quickFactsHtml += buildQuickFact('career', 'target', 'Área de Atuação', field);
     }
 
     if (data.localização || data.location || data.city) {
         const location = String(data.localização || data.location || data.city).trim();
-        if (location) html += buildCard('location', 'map-pin', 'Localização', `<p>${location}</p>`);
+        if (location) quickFactsHtml += buildQuickFact('location', 'map-pin', 'Localização', location);
     }
 
+    if (data.nivel_carreira) {
+        quickFactsHtml += buildQuickFact('career', 'trending-up', 'Nível', data.nivel_carreira);
+    }
+
+    if (data.tempo_insercao_meses !== undefined && data.tempo_insercao_meses !== null) {
+        quickFactsHtml += buildQuickFact('impact', 'clock', 'Time-to-Hire', `${data.tempo_insercao_meses} meses`);
+    }
+
+    if (data.regime_trabalho) {
+        quickFactsHtml += buildQuickFact('info', 'monitor', 'Regime', data.regime_trabalho);
+    }
+
+    // ===================== DETAIL CARDS (textos longos / listas) =====================
     if (data.formação || data.education || data.degree) {
         const education = String(data.formação || data.education || data.degree).trim();
-        if (education) html += buildCard('education', 'graduation-cap', 'Formação', `<p>${education}</p>`);
+        if (education) detailHtml += buildDetailCard('education', 'graduation-cap', 'Formação', `<p>${education}</p>`);
     }
 
     if (data.histórico && Array.isArray(data.histórico) && data.histórico.length > 0) {
@@ -167,7 +206,7 @@ function createDataCards(data) {
             if (typeof item === 'object' && item.description) return String(item.description).trim();
             return '';
         }).filter(x => x);
-        if (exp.length > 0) html += buildCard('career', 'history', 'Histórico Profissional', `<p>${exp.join(', ')}</p>`);
+        if (exp.length > 0) detailHtml += buildDetailCard('career', 'history', 'Histórico Profissional', `<p>${exp.join(', ')}</p>`);
     }
 
     if (data.certificações && Array.isArray(data.certificações) && data.certificações.length > 0) {
@@ -177,48 +216,42 @@ function createDataCards(data) {
             if (typeof cert === 'object' && cert.nome) return String(cert.nome).trim();
             return '';
         }).filter(x => x);
-        if (certs.length > 0) html += buildCard('education', 'award', 'Certificações', `<p>${certs.join(', ')}</p>`);
+        if (certs.length > 0) detailHtml += buildDetailCard('education', 'award', 'Certificações', buildTags(certs, 'bg-emerald-50 text-emerald-700 border-emerald-200'));
     }
 
     if (data.impacto) {
         const impact = String(data.impacto).trim();
-        if (impact) html += buildCard('impact', 'star', 'Impacto da Graduação', `<p>${impact}</p>`);
+        if (impact) detailHtml += buildDetailCard('impact', 'star', 'Impacto da Graduação', `<p>${impact}</p>`);
     }
 
     if (data.resumo) {
         const summary = String(data.resumo).trim();
-        if (summary) html += buildCard('summary', 'bar-chart-2', 'Resumo Executivo', `<p>${summary}</p>`);
+        if (summary) detailHtml += buildDetailCard('summary', 'bar-chart-2', 'Resumo Executivo', `<p>${summary}</p>`);
     }
 
     if (data.conclusões) {
         const conclusions = String(data.conclusões).trim();
-        if (conclusions) html += buildCard('conclusions', 'check-circle', 'Conclusões', `<p>${conclusions}</p>`);
+        if (conclusions) detailHtml += buildDetailCard('conclusions', 'check-circle', 'Conclusões', `<p>${conclusions}</p>`);
     }
 
     if (data.redes_analisadas && Array.isArray(data.redes_analisadas) && data.redes_analisadas.length > 0) {
         const networks = data.redes_analisadas.filter(n => String(n).trim());
-        if (networks.length > 0) html += buildCard('info', 'link', 'Redes Analisadas', `<p>${networks.join(', ')}</p>`);
-    }
-
-    if (data.tempo_insercao_meses !== undefined && data.tempo_insercao_meses !== null) {
-        html += buildCard('impact', 'clock', 'Time-to-Hire', `<p>${data.tempo_insercao_meses} meses</p>`);
-    }
-
-    if (data.nivel_carreira) {
-        html += buildCard('career', 'trending-up', 'Nível', `<p>${data.nivel_carreira}</p>`);
+        if (networks.length > 0) detailHtml += buildDetailCard('info', 'link', 'Redes Analisadas', buildTags(networks, 'bg-slate-100 text-slate-700 border-slate-200'));
     }
 
     if (data.skills_detectadas && data.skills_detectadas.length > 0) {
-        html += buildCard('info', 'wrench', 'Skills', `<p>${data.skills_detectadas.join(', ')}</p>`);
+        detailHtml += buildDetailCard('info', 'wrench', 'Skills', buildTags(data.skills_detectadas, 'bg-blue-50 text-blue-700 border-blue-200'));
     }
 
     if (data.skills_gap && data.skills_gap.length > 0) {
-        html += buildCard('impact', 'alert-triangle', 'Gap Tecnológico', `<p>${data.skills_gap.join(', ')}</p>`);
+        detailHtml += buildDetailCard('impact', 'alert-triangle', 'Gap Tecnológico', buildTags(data.skills_gap, 'bg-amber-50 text-amber-700 border-amber-200'));
     }
 
-    if (data.regime_trabalho) {
-        html += buildCard('info', 'monitor', 'Regime', `<p>${data.regime_trabalho}</p>`);
-    }
+    if (!quickFactsHtml && !detailHtml) return '';
+
+    let html = '';
+    if (quickFactsHtml) html += `<div class="quick-facts-grid">${quickFactsHtml}</div>`;
+    if (detailHtml) html += `<div class="detail-cards-grid">${detailHtml}</div>`;
 
     return html;
 }

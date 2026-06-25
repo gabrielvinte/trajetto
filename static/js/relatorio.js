@@ -17,16 +17,16 @@ if (tabRelatorioBtnData) {
 }
 
 // Função global showTab (Usada pelo botão "Carregar" no card do aluno)
-window.showTab = function(tabId) {
+window.showTab = function (tabId) {
     const tabMap = { 'analise': 'Analise', 'alunos': 'Alunos', 'relatorio': 'Relatorio' };
     const capitalizedTab = tabMap[tabId];
 
     const tabs = ['Analise', 'Alunos', 'Relatorio'];
-    
+
     tabs.forEach(t => {
         const btn = document.getElementById(`tab${t}`);
         const content = document.getElementById(`ab${t}`);
-        
+
         if (btn && content) {
             btn.classList.remove('active', 'text-blue-600', 'border-blue-600', 'bg-blue-50/50', 'text-slate-700');
             btn.classList.add('text-slate-500', 'border-transparent');
@@ -36,7 +36,7 @@ window.showTab = function(tabId) {
 
     const activeBtn = document.getElementById(`tab${capitalizedTab}`);
     const activeContent = document.getElementById(`ab${capitalizedTab}`);
-    
+
     if (activeBtn && activeContent) {
         activeBtn.classList.remove('text-slate-500', 'border-transparent');
         activeBtn.classList.add('active', 'text-blue-600', 'border-blue-600', 'bg-blue-50/50');
@@ -54,18 +54,56 @@ async function loadRelatorio() {
             return;
         }
 
-        // Atualiza métricas
-        document.getElementById('metricTotalAlunos').textContent = data.total_alunos;
-        document.getElementById('metricMercado').textContent = data.mercado_trabalho;
-        document.getElementById('metricMercadoPercent').textContent = `${data.mercado_percent}%`;
-        document.getElementById('metricImpacto').textContent = data.com_impacto;
-        document.getElementById('metricImpactoPercent').textContent = `${data.impacto_percent}%`;
-        document.getElementById('metricAreas').textContent = data.total_areas;
+        const totalAlunos = data.total_alunos || 0;
 
-        // Renderiza gráficos
-        renderChartAreas(data.areas);
-        renderChartStatus(data.status);
-        renderChartEmpresas(data.empresas);
+        const mercadoPercent = totalAlunos > 0
+            ? ((data.mercado_trabalho / totalAlunos) * 100).toFixed(1)
+            : 0;
+
+        const comImpacto =
+            (data.impacto_alto || 0) +
+            (data.impacto_medio || 0);
+
+        const impactoPercent = totalAlunos > 0
+            ? ((comImpacto / totalAlunos) * 100).toFixed(1)
+            : 0;
+
+        document.getElementById('metricTotalAlunos').textContent =
+            totalAlunos;
+
+        document.getElementById('metricMercado').textContent =
+            data.mercado_trabalho || 0;
+
+        document.getElementById('metricMercadoPercent').textContent =
+            `${mercadoPercent}%`;
+
+        document.getElementById('metricImpacto').textContent =
+            comImpacto;
+
+        document.getElementById('metricImpactoPercent').textContent =
+            `${impactoPercent}%`;
+
+        document.getElementById('metricAreas').textContent =
+            (data.areas || []).length;
+
+        renderChartAreas(data.areas || []);
+
+        renderChartStatus([
+            {
+                status: 'Alto',
+                count: data.impacto_alto || 0
+            },
+            {
+                status: 'Médio',
+                count: data.impacto_medio || 0
+            },
+            {
+                status: 'Baixo',
+                count: data.impacto_baixo || 0
+            }
+        ]);
+
+        renderChartEmpresas(data.empresas || []);
 
     } catch (error) {
         console.error('Erro ao carregar relatório:', error);
@@ -77,12 +115,13 @@ function renderChartAreas(areas) {
     if (!ctx) return; // ← null check ANTES de qualquer acesso
 
     if (charts.areas) charts.areas.destroy();
-
-    const labels = areas.map(a => a.area.substring(0, 30));
+    const labels = areas.map(
+        a => (a.area || 'Não informado').substring(0, 30)
+    );
     const data = areas.map(a => a.count);
-    
+
     const colors = [
-        '#3B82F6', '#0EA5E9', '#06B6D4', '#14B8A6', '#10B981', 
+        '#3B82F6', '#0EA5E9', '#06B6D4', '#14B8A6', '#10B981',
         '#8B5CF6', '#F59E0B', '#F97316', '#EF4444', '#64748B'
     ];
 
@@ -146,7 +185,9 @@ function renderChartEmpresas(empresas) {
 
     if (charts.empresas) charts.empresas.destroy();
 
-    const labels = empresas.map(e => e.empresa.substring(0, 25));
+    const labels = empresas.map(
+        e => (e.empresa || 'Não informado').substring(0, 25)
+    );
     const data = empresas.map(e => e.count);
 
     charts.empresas = new Chart(ctx, {
@@ -182,7 +223,7 @@ if (btnRecarregarRelatorio) {
     btnRecarregarRelatorio.addEventListener('click', () => {
         const icon = btnRecarregarRelatorio.querySelector('i');
         if (icon) icon.classList.add('animate-spin');
-        
+
         loadRelatorio().then(() => {
             if (icon) setTimeout(() => icon.classList.remove('animate-spin'), 500);
         });
