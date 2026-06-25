@@ -3,117 +3,370 @@ import os
 import re
 import sys
 import threading
-import time
-from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, Optional
+from urllib.parse import urlparse
 
 import requests
-from google import genai # A importação do NOVO SDK
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
+from openai import OpenAI
 from supabase import Client, create_client
 
-def ensure_utf8_output():
+
+def ensure_utf8_output() -> None:
+    """Evita caracteres quebrados no terminal do Windows."""
     for stream in (sys.stdout, sys.stderr):
-        if stream.encoding != "utf-8":
+        if getattr(stream, "encoding", None) and stream.encoding.lower() != "utf-8":
             stream.reconfigure(encoding="utf-8", errors="replace")
+
 
 ensure_utf8_output()
 load_dotenv(override=True)
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "farejador-secret-key"
+app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY", "farejador-secret-key")
 
-supabase_url = os.environ.get("SUPABASE_URL")
-supabase_key = os.environ.get("SUPABASE_KEY")
-supabase: Client = create_client(supabase_url, supabase_key)
+supabase: Optional[Client] = None
+status_lock = threading.Lock()
 
-task_status: Dict[str, Any] = {
+INITIAL_TASK_STATUS: Dict[str, Any] = {
     "running": False,
     "progress": "Aguardando análise...",
     "extracted_content": None,
     "error": None,
-    "student_data": {}
+    "student_data": {},
 }
 
-YEAR_PATTERN = re.compile(r"\b(?:19[9][0-9]|20[0-2][0-9])\b")
+task_status: Dict[str, Any] = INITIAL_TASK_STATUS.copy()
+
+YEAR_PATTERN = re.compile(r"\b(?:19[9][0-9]|20[0-3][0-9])\b")
+VALORES_NULOS = {"", "não encontrado", "nao encontrado", "null", "none", "n/a", "não informado", "nao informado"}
+
+
+ANALISE_SCHEMA = {
+    "name": "analise_egresso",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "nome": {
+                "type": ["string", "null"],
+                "description": "Nome do egresso/aluno analisado, se disponível.",
+            },
+            "cargo": {
+                "type": ["string", "null"],
+                "description": "Cargo atual ou principal. Combine cargos simultâneos com barra.",
+            },
+            "empresa": {
+                "type": ["string", "null"],
+                "description": "Empresa atual ou principal. Combine empresas simultâneas com barra.",
+            },
+            "localização": {
+                "type": ["string", "null"],
+                "description": "Cidade, estado ou país identificados nos dados.",
+            },
+            "área": {
+                "type": ["string", "null"],
+                "description": "Área de atuação profissional, como Desenvolvimento, Dados, Suporte, Pesquisa, Gestão ou Educação.",
+            },
+            "formação": {
+                "type": ["string", "null"],
+                "description": "Formação acadêmica com datas, quando disponíveis.",
+            },
+            "histórico": {
+                "type": ["string", "null"],
+                "description": "Resumo da trajetória profissional encontrada nos dados.",
+            },
+            "certificações": {
+                "type": ["string", "null"],
+                "description": "Certificações, cursos ou qualificações complementares encontradas.",
+            },
+            "impacto": {
+                "type": ["string", "null"],
+                "description": "Avaliação do impacto da graduação com base apenas nas evidências disponíveis.",
+            },
+            "redes_analisadas": {
+                "type": ["string", "null"],
+                "description": "Redes com dados úteis, por exemplo: LinkedIn, GitHub ou LinkedIn / GitHub.",
+            },
+            "resumo": {
+                "type": ["string", "null"],
+                "description": "Resumo executivo técnico, denso e fiel aos dados coletados.",
+            },
+            "conclusões": {
+                "type": ["string", "null"],
+                "description": "Conclusões objetivas sobre inserção profissional e relação com a formação.",
+            },
+            "primeiro_emprego": {
+                "type": ["string", "null"],
+                "description": "Primeiro emprego, estágio ou experiência identificada.",
+            },
+            "ano_primeiro_emprego": {
+                "type": ["string", "null"],
+                "description": "Ano do primeiro emprego/estágio, se identificado com evidência.",
+            },
+            "tecnologias": {
+                "type": ["string", "null"],
+                "description": "Tecnologias, linguagens, frameworks, bancos de dados e ferramentas identificadas.",
+            },
+            "regime_trabalho": {
+                "type": ["string", "null"],
+                "description": "Regime de trabalho, como presencial, remoto, híbrido, CLT, estágio ou autônomo, se houver evidência.",
+            },
+        },
+        "required": [
+            "nome",
+            "cargo",
+            "empresa",
+            "localização",
+            "área",
+            "formação",
+            "histórico",
+            "certificações",
+            "impacto",
+            "redes_analisadas",
+            "resumo",
+            "conclusões",
+            "primeiro_emprego",
+            "ano_primeiro_emprego",
+            "tecnologias",
+            "regime_trabalho",
+        ],
+    },
+}
+
+
+# ==========================================
+# FUNÇÕES DE APOIO
+# ==========================================
+
+
+def update_task_status(**updates: Any) -> None:
+    with status_lock:
+        task_status.update(updates)
+
+
+def get_task_status_snapshot() -> Dict[str, Any]:
+    with status_lock:
+        return dict(task_status)
+
+
+def reset_task_status() -> None:
+    global task_status
+    with status_lock:
+        task_status = INITIAL_TASK_STATUS.copy()
+        task_status["progress"] = ""
+
+
+def require_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Variável de ambiente ausente: {name}")
+    return value
+
+
+def get_supabase_client() -> Client:
+    global supabase
+    if supabase is None:
+        supabase_url = require_env("SUPABASE_URL")
+        supabase_key = require_env("SUPABASE_KEY")
+        supabase = create_client(supabase_url, supabase_key)
+    return supabase
+
+
+def get_openai_client() -> OpenAI:
+    return OpenAI(api_key=require_env("OPENAI_API_KEY"))
+
+
+def normalizar_valor(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = re.sub(r"\s+", " ", value).strip()
+        if value.lower() in VALORES_NULOS:
+            return None
+        return value
+    return value
+
+
+def limpar_campos_vazios(dados: Dict[str, Any]) -> Dict[str, Any]:
+    limpo: Dict[str, Any] = {}
+    for key, value in dados.items():
+        valor_normalizado = normalizar_valor(value)
+        if valor_normalizado is not None:
+            limpo[key] = valor_normalizado
+    return limpo
+
+
+def extrair_username(url: str, plataforma: str = "") -> str:
+    """
+    Extrai username de URLs do LinkedIn/GitHub ou retorna o texto limpo
+    quando o usuário informa apenas o username.
+    """
+    if not url:
+        return ""
+
+    url_limpa = url.strip().rstrip("/")
+    if not url_limpa:
+        return ""
+
+    if "://" not in url_limpa:
+        return url_limpa.split("?")[0].strip("/")
+
+    parsed = urlparse(url_limpa)
+    partes = [p for p in parsed.path.split("/") if p]
+
+    if not partes:
+        return ""
+
+    dominio = parsed.netloc.lower()
+
+    if "linkedin.com" in dominio:
+        # Ex.: linkedin.com/in/usuario
+        if partes[0].lower() in {"in", "pub"} and len(partes) >= 2:
+            return partes[1]
+        return partes[-1]
+
+    if "github.com" in dominio:
+        # Ex.: github.com/usuario
+        return partes[0]
+
+    return partes[-1]
+
 
 # ==========================================
 # FUNÇÕES DE INTEGRAÇÃO DE APIs
 # ==========================================
 
-def extrair_username(url: str, plataforma: str) -> str:
-    url_limpa = url.strip().rstrip('/')
-    return url_limpa.split('/')[-1]
 
 def get_linkedin_data(url: str) -> dict:
-    if not url: return {}
-    username = extrair_username(url, 'linkedin')
+    if not url:
+        return {}
+
+    username = extrair_username(url, "linkedin")
+    if not username:
+        return {"erro": "URL/username do LinkedIn inválido"}
+
     api_key = os.environ.get("LINKDAPI_KEY")
     if not api_key:
-        return {"erro": "Chave de API ausente"}
-        
+        return {"erro": "Chave LINKDAPI_KEY ausente"}
+
     endpoint = f"https://linkdapi.com/api/v1/profile/full?username={username}"
     headers = {"X-linkdapi-apikey": api_key}
-    
+
     try:
-        response = requests.get(endpoint, headers=headers, timeout=10)
+        response = requests.get(endpoint, headers=headers, timeout=20)
         if response.status_code == 200:
             return response.json()
-        return {"erro": f"Status {response.status_code}"}
-    except Exception as e:
-        return {"erro": str(e)}
+        return {
+            "erro": f"LinkdAPI retornou status {response.status_code}",
+            "username": username,
+        }
+    except requests.RequestException as exc:
+        return {"erro": f"Falha ao consultar LinkdAPI: {exc}", "username": username}
+    except ValueError as exc:
+        return {"erro": f"Resposta inválida da LinkdAPI: {exc}", "username": username}
+
 
 def get_github_data(url: str) -> dict:
-    if not url: return {}
-    username = extrair_username(url, 'github')
+    if not url:
+        return {}
+
+    username = extrair_username(url, "github")
+    if not username:
+        return {"erro": "URL/username do GitHub inválido"}
+
     headers = {"Accept": "application/vnd.github.v3+json"}
     token = os.environ.get("GITHUB_TOKEN")
-    if token: headers["Authorization"] = f"token {token}"
-        
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
     try:
-        user_res = requests.get(f"https://api.github.com/users/{username}", headers=headers).json()
-        repos_res = requests.get(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=5", headers=headers).json()
-        
+        user_response = requests.get(
+            f"https://api.github.com/users/{username}",
+            headers=headers,
+            timeout=20,
+        )
+        repos_response = requests.get(
+            f"https://api.github.com/users/{username}/repos?sort=updated&per_page=5&type=owner",
+            headers=headers,
+            timeout=20,
+        )
+
+        if user_response.status_code != 200:
+            return {
+                "erro": f"GitHub retornou status {user_response.status_code} ao buscar usuário",
+                "username": username,
+            }
+
+        user_data = user_response.json()
+        repos_data = repos_response.json() if repos_response.status_code == 200 else []
+
         projetos = []
-        if isinstance(repos_res, list):
-            for r in repos_res:
-                projetos.append({"nome": r.get("name"), "linguagem": r.get("language")})
-                
+        if isinstance(repos_data, list):
+            for repo in repos_data:
+                projetos.append(
+                    {
+                        "nome": repo.get("name"),
+                        "descrição": repo.get("description"),
+                        "linguagem": repo.get("language"),
+                        "tópicos": repo.get("topics", []),
+                        "url": repo.get("html_url"),
+                        "atualizado_em": repo.get("updated_at"),
+                    }
+                )
+
         return {
-            "bio": user_res.get("bio"),
-            "empresa": user_res.get("company"),
-            "projetos_recentes": projetos
+            "username": username,
+            "nome": user_data.get("name"),
+            "bio": user_data.get("bio"),
+            "empresa": user_data.get("company"),
+            "localização": user_data.get("location"),
+            "blog": user_data.get("blog"),
+            "perfil": user_data.get("html_url"),
+            "repositórios_publicos": user_data.get("public_repos"),
+            "projetos_recentes": projetos,
         }
-    except Exception as e:
-        return {"erro": str(e)}
+    except requests.RequestException as exc:
+        return {"erro": f"Falha ao consultar GitHub: {exc}", "username": username}
+    except ValueError as exc:
+        return {"erro": f"Resposta inválida do GitHub: {exc}", "username": username}
+
 
 # ==========================================
 # PROCESSAMENTO DE DADOS
 # ==========================================
 
+
 def enriquecer_dados_perfil(dados: Dict[str, Any], ano_graduacao_str: str = "") -> Dict[str, Any]:
-    if not dados: return dados
+    if not dados:
+        return dados
+
+    dados = limpar_campos_vazios(dados)
     texto = " ".join(str(v) for v in dados.values()).lower()
-    tempo_insercao_anos, tempo_insercao_meses, primeiro_emprego_ano = None, None, None
+    tempo_insercao_anos = None
+    tempo_insercao_meses = None
+    primeiro_emprego_ano = None
 
     try:
         anos_grad = YEAR_PATTERN.findall(str(ano_graduacao_str))
         ano_formacao = int(anos_grad[-1]) if anos_grad else None
-        ano_primeiro_extraido = dados.get("ano_primeiro_emprego")
-        anos_primeiro = YEAR_PATTERN.findall(str(ano_primeiro_extraido))
+
+        campos_primeiro_emprego = " ".join(
+            str(dados.get(campo, ""))
+            for campo in ("ano_primeiro_emprego", "primeiro_emprego", "histórico")
+        )
+        anos_primeiro = YEAR_PATTERN.findall(campos_primeiro_emprego)
 
         if anos_primeiro:
             primeiro_emprego_ano = int(anos_primeiro[-1])
-        else:
-            anos_historico = [int(a) for a in YEAR_PATTERN.findall(texto)]
-            if anos_historico:
-                primeiro_emprego_ano = min(anos_historico)
 
         if ano_formacao is not None and primeiro_emprego_ano is not None:
             tempo_insercao_anos = primeiro_emprego_ano - ano_formacao
             tempo_insercao_meses = tempo_insercao_anos * 12
     except Exception:
+        # Enriquecimento não deve quebrar a análise principal.
         pass
 
     dados["primeiro_emprego_ano"] = primeiro_emprego_ano
@@ -121,262 +374,299 @@ def enriquecer_dados_perfil(dados: Dict[str, Any], ano_graduacao_str: str = "") 
     dados["tempo_insercao_meses"] = tempo_insercao_meses
 
     trilha = []
-    if "estagi" in texto: trilha.append("Estagiário")
-    if "suporte" in texto: trilha.append("Suporte")
-    if any(t in texto for t in ("junior", "júnior", "jr")): trilha.append("Dev Júnior")
-    if "pleno" in texto: trilha.append("Dev Pleno")
-    if any(t in texto for t in ("senior", "sênior", "lead")): trilha.append("Sênior/Liderança")
+    if "estagi" in texto:
+        trilha.append("Estagiário")
+    if "suporte" in texto:
+        trilha.append("Suporte")
+    if any(t in texto for t in ("junior", "júnior", "jr")):
+        trilha.append("Dev Júnior")
+    if "pleno" in texto:
+        trilha.append("Dev Pleno")
+    if any(t in texto for t in ("senior", "sênior", "lead", "lider", "líder", "coordenador", "gerente")):
+        trilha.append("Sênior/Liderança")
+    if any(t in texto for t in ("pesquisador", "pesquisa", "iniciação científica", "científico")):
+        trilha.append("Pesquisa")
+    if any(t in texto for t in ("professor", "docente", "instrutor")):
+        trilha.append("Educação")
 
-    dados["trilha_carreira"] = trilha
+    dados["trilha_carreira"] = list(dict.fromkeys(trilha))
     return dados
 
-def parse_resultado_analise(section_text):
-    try:
-        info = {
-            "nome": None, "cargo": None, "empresa": None, "localização": None,
-            "área": None, "formação": None, "histórico": None, "certificações": None,
-            "impacto": None, "redes_analisadas": None, "resumo": None, "conclusões": None,
-            "primeiro_emprego": None, "ano_primeiro_emprego": None, "tecnologias": None,
-            "regime_trabalho": None
-        }
-        
-        if section_text.startswith("RESULTADO_ANALISE:"):
-            section_text = section_text[len("RESULTADO_ANALISE:"):].strip()
-        
-        chaves_validas = list(info.keys())
-        pattern = r'(\w+):\s*([^:]*?)(?=(?:' + '|'.join(re.escape(k) + ':' for k in chaves_validas) + '|FIM_RESULTADO|$))'
-        matches = re.finditer(pattern, section_text, re.IGNORECASE | re.DOTALL)
-        
-        for match in matches:
-            key = match.group(1).strip().lower()
-            value = match.group(2).strip()
-            value = re.sub(r'\s+', ' ', value).strip()
-            if key in info and value and value.lower() != "não encontrado":
-                info[key] = value
-        
-        info = {k: v for k, v in info.items() if v and v.lower() != "não encontrado" and len(str(v)) > 2}
-        return info if info else None
-    except:
-        return None
 
-def extract_final_result(text):
-    try:
-        if "RESULTADO_ANALISE:" in text:
-            start_idx = text.find("RESULTADO_ANALISE:")
-            end_idx = text.find("FIM_RESULTADO", start_idx)
-            if end_idx == -1: end_idx = len(text)
-            return text[start_idx:end_idx].strip()
-        return None
-    except:
-        return None
+def montar_prompt_analise(student_info: Dict[str, Any], dados_str: str) -> str:
+    return f"""
+Você é um especialista em carreira avaliando o impacto da graduação na trajetória deste profissional de TI.
 
-def run_analysis_task(student_info):
-    global task_status
-    
-    def run_in_background():
+ALUNO: {student_info.get('name')}
+E-MAIL: {student_info.get('email')}
+CURSO: {student_info.get('course')}
+ANO DE FORMAÇÃO: {student_info.get('graduation_year')}
+
+DADOS EXTRAÍDOS DAS APIs EM JSON:
+{dados_str}
+
+DIRETRIZES DE EXTRAÇÃO:
+1. Analise apenas os dados fornecidos. Não invente informações.
+2. Se não houver evidência suficiente para algum campo, retorne null.
+3. Se houver mais de uma experiência atual, combine cargos e empresas usando barras.
+   Exemplo: "Pesquisador / Diretor Científico" e "CEST / L.U.M.I.N.A.".
+4. Em formação acadêmica, inclua datas exatas se estiverem disponíveis.
+5. No resumo e no impacto, cite tecnologias, linguagens, frameworks, bancos de dados e projetos encontrados.
+6. Se os dados indicarem período/semestre do aluno, inclua isso no resumo.
+7. Identifique as redes que tiveram dados úteis: LinkedIn, GitHub ou ambas.
+8. O impacto deve conectar as evidências profissionais com a formação acadêmica, sem afirmar causalidade sem dados.
+""".strip()
+
+
+def analisar_com_openai(student_info: Dict[str, Any], dados_consolidados: Dict[str, Any]) -> Dict[str, Any]:
+    dados_str = json.dumps(dados_consolidados, ensure_ascii=False, indent=2)[:12000]
+    prompt = montar_prompt_analise(student_info, dados_str)
+
+    client = get_openai_client()
+    modelo = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
+
+    response = client.chat.completions.create(
+        model=modelo,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "Você é um especialista em análise de egressos e carreira acadêmica. "
+                    "Analise apenas os dados fornecidos. Não invente informações. "
+                    "Quando não houver evidência suficiente, retorne null. "
+                    "Responda sempre em português do Brasil."
+                ),
+            },
+            {"role": "user", "content": prompt},
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": ANALISE_SCHEMA,
+        },
+    )
+
+    message = response.choices[0].message
+
+    if getattr(message, "refusal", None):
+        raise ValueError(f"A OpenAI recusou a solicitação: {message.refusal}")
+
+    result_text = message.content
+    if not result_text:
+        raise ValueError("A OpenAI não retornou conteúdo na resposta.")
+
+    try:
+        parsed_json = json.loads(result_text)
+    except json.JSONDecodeError as exc:
+        trecho = result_text[:500]
+        raise ValueError(f"A OpenAI retornou um JSON inválido: {exc}. Trecho recebido: {trecho}") from exc
+
+    return limpar_campos_vazios(parsed_json)
+
+
+def run_analysis_task(student_info: Dict[str, Any]):
+    def run_in_background() -> None:
         try:
-            task_status['running'] = True
-            task_status['error'] = None
-            task_status['student_data'] = student_info or {}
-            urls = student_info.get('network_urls', {})
-            
-            # 1. Coleta Rápida via APIs
-            task_status['progress'] = 'Puxando dados instantâneos (LinkdAPI e GitHub)...'
+            update_task_status(
+                running=True,
+                error=None,
+                extracted_content=None,
+                student_data=student_info or {},
+                progress="Puxando dados instantâneos (LinkdAPI e GitHub)...",
+            )
             print("\n🔄 Extraindo dados via API...")
-            
+
+            urls = student_info.get("network_urls", {}) or {}
             dados_consolidados = {
                 "LinkedIn": get_linkedin_data(urls.get("LinkedIn", "")),
-                "GitHub": get_github_data(urls.get("GitHub", ""))
+                "GitHub": get_github_data(urls.get("GitHub", "")),
             }
-            dados_str = json.dumps(dados_consolidados, ensure_ascii=False)[:8000]
-            
-            # 2. Análise com o Novo SDK do Gemini
-            task_status['progress'] = 'Analisando impacto com Gemini...'
-            print("🧠 Processando com Google GenAI...")
-            
-            prompt = f"""
-            Você é um especialista em carreira avaliando o impacto da graduação na trajetória deste profissional de TI.
-            
-            ALUNO: {student_info.get('name')}
-            ANO DE FORMAÇÃO: {student_info.get('graduation_year')}
-            
-            DADOS EXTRAÍDOS (JSON das APIs):
-            {dados_str}
-            
-            DIRETRIZES DE EXTRAÇÃO (MUITO IMPORTANTE):
-            1. Cargos e Empresas Simultâneas: Se o JSON mostrar que o profissional tem mais de uma experiência atual (presente), COMBINE os cargos e empresas usando barras. Exemplo: "Pesquisador / Diretor Científico" na empresa "CEST / L.U.M.I.N.A.".
-            2. Formação Acadêmica: Sempre inclua as datas exatas (mês/ano de início e fim) se estiverem disponíveis nos dados.
-            3. Precisão Técnica: No Resumo e no Impacto, cite explicitamente as linguagens, frameworks e bancos de dados (ex: Java, Spring Boot, PostgreSQL) e projetos específicos mencionados (ex: carteira digital).
-            4. Período: Se a bio ou os dados indicarem em qual período/semestre o aluno está, inclua isso no Resumo.
-            
-            Retorne EXATAMENTE neste formato. Se não encontrar algo, escreva "não encontrado".
-            
-            RESULTADO_ANALISE:
-            nome: [valor]
-            cargo: [valor]
-            empresa: [valor]
-            localização: [valor]
-            área: [valor]
-            formação: [valor com datas]
-            histórico: [valor]
-            certificações: [valor]
-            impacto: [Avaliação detalhando projetos e tecnologias]
-            redes_analisadas: [Quais redes tinham dados úteis]
-            resumo: [Resumo executivo denso e técnico]
-            conclusões: [valor]
-            primeiro_emprego: [valor]
-            ano_primeiro_emprego: [valor]
-            tecnologias: [Liste as tecnologias encontradas]
-            regime_trabalho: [valor]
-            FIM_RESULTADO
-            """
-            
-            # Instancia o cliente puxando a API_KEY automaticamente do .env
-            client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-            
-            # Executa a geração de conteúdo
-            response = client.models.generate_content(
-                model='gemini-3.1-flash-lite', # Pegando o modelo mais atualizado da sua lista
-                contents=prompt
+
+            update_task_status(progress="Analisando impacto com GPT...")
+            print("🧠 Processando com OpenAI GPT...")
+
+            parsed_json = analisar_com_openai(student_info, dados_consolidados)
+
+            update_task_status(progress="Finalizando...")
+            extracted_content = enriquecer_dados_perfil(
+                parsed_json,
+                student_info.get("graduation_year", ""),
             )
-            
-            result_text = response.text
-            
-            # 3. Formatação
-            task_status['progress'] = 'Finalizando...'
-            extracted_text = extract_final_result(result_text)
-            
-            if extracted_text:
-                parsed_json = parse_resultado_analise(extracted_text)
-                if parsed_json:
-                    task_status['extracted_content'] = enriquecer_dados_perfil(parsed_json, student_info.get('graduation_year', ''))
-                else:
-                    task_status['error'] = 'Falha ao formatar o JSON'
-            else:
-                task_status['error'] = 'O modelo não retornou no formato correto'
-                
-            task_status['running'] = False
-            task_status['progress'] = 'Análise concluída com sucesso!'
+
+            update_task_status(
+                extracted_content=extracted_content,
+                running=False,
+                progress="Análise concluída com sucesso!",
+            )
             print("✅ Análise finalizada.")
-            
-        except Exception as e:
-            task_status['error'] = str(e)
-            task_status['progress'] = 'Erro durante análise'
-            task_status['running'] = False
-            print(f"❌ ERRO: {str(e)}")
-            
-    thread = threading.Thread(target=run_in_background)
+
+        except Exception as exc:
+            update_task_status(
+                error=str(exc),
+                progress="Erro durante análise",
+                running=False,
+            )
+            print(f"❌ ERRO: {exc}")
+
+    thread = threading.Thread(target=run_in_background, daemon=True)
     thread.start()
     return thread
+
 
 # ==========================================
 # ROTAS FLASK
 # ==========================================
 
-@app.route('/')
+
+@app.route("/")
 def index():
-    return render_template('index.html')
+    return render_template("index.html")
 
-@app.route('/api/execute', methods=['POST'])
+
+@app.route("/api/execute", methods=["POST"])
 def execute_task():
-    data = request.json
-    student_name = data.get('student_name', '')
-    if not student_name: return jsonify({'error': 'Nome do aluno é obrigatório'}), 400
-    if task_status['running']: return jsonify({'error': 'Em execução'}), 409
-    
-    run_analysis_task({
-        'name': student_name,
-        'email': data.get('student_email', ''),
-        'graduation_year': data.get('graduation_year', ''),
-        'course': data.get('course', ''),
-        'social_networks': data.get('social_networks', []),
-        'network_urls': data.get('network_urls', {})
-    })
-    return jsonify({'message': 'Iniciada', 'student': student_name})
+    data = request.get_json(silent=True) or {}
+    student_name = (data.get("student_name") or "").strip()
 
-@app.route('/api/status', methods=['GET'])
+    if not student_name:
+        return jsonify({"error": "Nome do aluno é obrigatório"}), 400
+
+    if get_task_status_snapshot().get("running"):
+        return jsonify({"error": "Já existe uma análise em execução"}), 409
+
+    run_analysis_task(
+        {
+            "name": student_name,
+            "email": data.get("student_email", ""),
+            "graduation_year": data.get("graduation_year", ""),
+            "course": data.get("course", ""),
+            "social_networks": data.get("social_networks", []),
+            "network_urls": data.get("network_urls", {}),
+        }
+    )
+    return jsonify({"message": "Análise iniciada", "student": student_name}), 202
+
+
+@app.route("/api/status", methods=["GET"])
 def get_status():
-    return jsonify(task_status)
+    return jsonify(get_task_status_snapshot())
 
-@app.route('/api/clear', methods=['POST'])
+
+@app.route("/api/clear", methods=["POST"])
 def clear_status():
-    global task_status
-    task_status = {"running": False, "progress": "", "extracted_content": None, "error": None, "student_data": {}}
-    return jsonify({'message': 'Status limpo'})
+    reset_task_status()
+    return jsonify({"message": "Status limpo"})
 
-@app.route('/api/save', methods=['POST'])
+
+@app.route("/api/save", methods=["POST"])
 def save_student():
     try:
-        data = request.get_json()
-        student_record = {
-            'student_name': data.get('student_name'),
-            'student_email': data.get('student_email'),
-            'graduation_year': data.get('graduation_year'),
-            'course': data.get('course'),
-            'extracted_content': enriquecer_dados_perfil(data.get('extracted_content', {}), data.get('graduation_year', '')),
-            'networks': data.get('networks', data.get('social_networks', [])),
-            'network_urls': data.get('network_urls', {})
-        }
-        
-        existing = supabase.table('alunos').select('id').ilike('student_name', student_record['student_name']).execute()
-        if len(existing.data) > 0:
-            supabase.table('alunos').update(student_record).eq('id', existing.data[0]['id']).execute()
-        else:
-            supabase.table('alunos').insert(student_record).execute()
-            
-        return jsonify({'success': True, 'message': 'Salvo com sucesso'}), 200
-    except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        data = request.get_json(silent=True) or {}
+        student_name = (data.get("student_name") or "").strip()
 
-@app.route('/api/students', methods=['GET'])
+        if not student_name:
+            return jsonify({"success": False, "message": "Nome do aluno é obrigatório"}), 400
+
+        student_record = {
+            "student_name": student_name,
+            "student_email": data.get("student_email"),
+            "graduation_year": data.get("graduation_year"),
+            "course": data.get("course"),
+            "extracted_content": enriquecer_dados_perfil(
+                data.get("extracted_content", {}) or {},
+                data.get("graduation_year", ""),
+            ),
+            "networks": data.get("networks", data.get("social_networks", [])),
+            "network_urls": data.get("network_urls", {}),
+        }
+
+        db = get_supabase_client()
+        existing = db.table("alunos").select("id").ilike("student_name", student_name).execute()
+
+        if existing.data:
+            db.table("alunos").update(student_record).eq("id", existing.data[0]["id"]).execute()
+        else:
+            db.table("alunos").insert(student_record).execute()
+
+        return jsonify({"success": True, "message": "Salvo com sucesso"}), 200
+    except Exception as exc:
+        return jsonify({"success": False, "message": str(exc)}), 500
+
+
+@app.route("/api/students", methods=["GET"])
 def get_students():
     try:
-        res = supabase.table('alunos').select('*').order('saved_at', desc=True).execute()
-        return jsonify({'success': True, 'students': res.data, 'total': len(res.data)}), 200
-    except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        db = get_supabase_client()
+        res = db.table("alunos").select("*").order("saved_at", desc=True).execute()
+        return jsonify({"success": True, "students": res.data, "total": len(res.data)}), 200
+    except Exception as exc:
+        return jsonify({"success": False, "message": str(exc)}), 500
 
-@app.route('/api/students/<id>', methods=['GET', 'DELETE'])
+
+@app.route("/api/students/<id>", methods=["GET", "DELETE"])
 def gerenciar_aluno(id):
     try:
-        if request.method == 'GET':
-            res = supabase.table('alunos').select('*').eq('id', id).execute()
-            return jsonify({'success': True, 'student': res.data[0]}) if res.data else jsonify({'success': False}), 404
-        elif request.method == 'DELETE':
-            supabase.table('alunos').delete().eq('id', id).execute()
-            return jsonify({'success': True}), 200
-    except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        db = get_supabase_client()
 
-@app.route('/api/relatorio', methods=['GET'])
+        if request.method == "GET":
+            res = db.table("alunos").select("*").eq("id", id).execute()
+            if not res.data:
+                return jsonify({"success": False, "message": "Aluno não encontrado"}), 404
+            return jsonify({"success": True, "student": res.data[0]}), 200
+
+        db.table("alunos").delete().eq("id", id).execute()
+        return jsonify({"success": True}), 200
+    except Exception as exc:
+        return jsonify({"success": False, "message": str(exc)}), 500
+
+
+@app.route("/api/relatorio", methods=["GET"])
 def get_relatorio():
     try:
-        students = supabase.table('alunos').select('extracted_content').execute().data
-        mercado, impacto = 0, 0
-        areas_count, empresas_count = {}, {}
-        
-        for s in students:
-            content = s.get('extracted_content', {})
-            cargo = content.get('cargo', '').lower()
-            empresa = content.get('empresa', '')
-            
-            if cargo and cargo != 'não encontrado': mercado += 1
-            if len(content.get('impacto', '')) > 10 and content.get('impacto', '').lower() != 'não encontrado': impacto += 1
-            
-            area = content.get('área', 'Não especificada')
-            if area and area.lower() != 'não encontrado': areas_count[area] = areas_count.get(area, 0) + 1
-            if empresa and empresa.lower() != 'não encontrado': empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
+        db = get_supabase_client()
+        students = db.table("alunos").select("extracted_content").execute().data or []
+        mercado = 0
+        impacto = 0
+        areas_count: Dict[str, int] = {}
+        empresas_count: Dict[str, int] = {}
 
-        return jsonify({
-            'success': True,
-            'total_alunos': len(students),
-            'mercado_trabalho': mercado,
-            'com_impacto': impacto,
-            'areas': [{'area': a, 'count': c} for a, c in sorted(areas_count.items(), key=lambda x: x[1], reverse=True)],
-            'empresas': [{'empresa': e, 'count': c} for e, c in sorted(empresas_count.items(), key=lambda x: x[1], reverse=True)[:10]],
-        }), 200
-    except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        for student in students:
+            content = student.get("extracted_content") or {}
+            cargo = str(content.get("cargo", "")).strip().lower()
+            empresa = str(content.get("empresa", "")).strip()
+            impacto_texto = str(content.get("impacto", "")).strip()
+            area = str(content.get("área", "Não especificada")).strip() or "Não especificada"
 
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+            if cargo and cargo not in VALORES_NULOS:
+                mercado += 1
+
+            if len(impacto_texto) > 10 and impacto_texto.lower() not in VALORES_NULOS:
+                impacto += 1
+
+            if area.lower() not in VALORES_NULOS:
+                areas_count[area] = areas_count.get(area, 0) + 1
+
+            if empresa and empresa.lower() not in VALORES_NULOS:
+                empresas_count[empresa] = empresas_count.get(empresa, 0) + 1
+
+        return jsonify(
+            {
+                "success": True,
+                "total_alunos": len(students),
+                "mercado_trabalho": mercado,
+                "com_impacto": impacto,
+                "areas": [
+                    {"area": area, "count": count}
+                    for area, count in sorted(areas_count.items(), key=lambda item: item[1], reverse=True)
+                ],
+                "empresas": [
+                    {"empresa": empresa, "count": count}
+                    for empresa, count in sorted(empresas_count.items(), key=lambda item: item[1], reverse=True)[:10]
+                ],
+            }
+        ), 200
+    except Exception as exc:
+        return jsonify({"success": False, "message": str(exc)}), 500
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=int(os.environ.get("PORT", 5000)))

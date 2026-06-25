@@ -1,15 +1,23 @@
 import os
-from google import genai
+from openai import OpenAI
 from dotenv import load_dotenv
 
-# Carrega as chaves do seu arquivo .env
+# Carrega a chave do arquivo .env
 load_dotenv()
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
-print("\n🔍 Modelos disponíveis para a sua chave:")
+# Inicializa o cliente da OpenAI
+client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
-# Percorre todos os modelos liberados pelo Google
-for model in client.models.list():
-    # Filtra para mostrar apenas os modelos de IA focados em gerar conteúdo/texto
-    if 'generateContent' in model.supported_actions:
-        print(f" - {model.name}")
+print("\n🔍 Modelos GPT disponíveis na sua conta OpenAI:")
+
+try:
+    # Puxa a lista completa de modelos da sua conta
+    modelos = client.models.list()
+    
+    # Filtra e exibe apenas os modelos da família GPT
+    for model in modelos.data:
+        if "gpt" in model.id:
+            print(f" - {model.id}")
+            
+except Exception as e:
+    print(f"\n❌ Erro ao acessar a API: {e}")
