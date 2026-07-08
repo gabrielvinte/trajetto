@@ -98,7 +98,7 @@ ANALISE_SCHEMA = {
                 "type": ["string", "null"],
                 "description": "Conclusões objetivas sobre inserção profissional e relação com a formação.",
             },
-            "primeiro_emprego": {
+            "primeiro-emprego": {
                 "type": ["string", "null"],
                 "description": "Primeiro emprego, estágio ou experiência identificada.",
             },
