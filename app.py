@@ -94,7 +94,7 @@ ANALISE_SCHEMA = {
                 "type": ["string", "null"],
                 "description": "Resumo executivo técnico, denso e fiel aos dados coletados.",
             },
-            "conclusoes": {
+            "conclusões": {
                 "type": ["string", "null"],
                 "description": "Conclusões objetivas sobre inserção profissional e relação com a formação.",
             },
