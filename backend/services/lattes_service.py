@@ -5,183 +5,70 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unicodedata
-import uuid
 from datetime import datetime
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
 
-import requests
-from bs4 import BeautifulSoup
-
+from config import BASE_DIR
 
 LATTES_ID_PATTERN = re.compile(r"(?<!\d)(\d{16})(?!\d)")
-DEFAULT_SEARCH_URL = "https://html.duckduckgo.com/html/"
+MAX_LATTES_JSON_BYTES = 16 * 1024 * 1024
 
 
 class LattesIntegrationError(RuntimeError):
-    """Erro controlado da integração com o ScriptLattes."""
+    """Erro controlado da integração local com o ScriptLattes."""
 
 
 def normalize_text(value: Any) -> str:
     text = str(value or "").strip().lower()
     text = unicodedata.normalize("NFD", text)
-    text = "".join(
-        character
-        for character in text
-        if unicodedata.category(character) != "Mn"
-    )
+    text = "".join(character for character in text if unicodedata.category(character) != "Mn")
     return re.sub(r"\s+", " ", text)
 
 
 def extract_lattes_id(value: str | None) -> str:
-    if not value:
-        return ""
-
-    match = LATTES_ID_PATTERN.search(str(value))
+    match = LATTES_ID_PATTERN.search(str(value or ""))
     return match.group(1) if match else ""
 
 
 def canonical_lattes_url(lattes_id: str) -> str:
-    return f"http://lattes.cnpq.br/{lattes_id}"
+    return f"https://lattes.cnpq.br/{lattes_id}"
 
 
-def _decode_duckduckgo_url(href: str) -> str:
-    if not href:
-        return ""
-
-    if href.startswith("//"):
-        href = f"https:{href}"
-
-    parsed = urlparse(href)
-    query = parse_qs(parsed.query)
-
-    if "uddg" in query and query["uddg"]:
-        return unquote(query["uddg"][0])
-
-    return href
-
-
-def _candidate_score(
-    expected_name: str,
-    title: str,
-    snippet: str,
-    institution: str = "",
-    course: str = "",
-) -> int:
-    expected = normalize_text(expected_name)
-    title_normalized = normalize_text(title)
-    snippet_normalized = normalize_text(snippet)
-    context = f"{title_normalized} {snippet_normalized}".strip()
-
-    score = round(
-        SequenceMatcher(None, expected, title_normalized).ratio() * 45
-    )
-
-    if expected and expected in context:
-        score += 35
-
-    normalized_institution = normalize_text(institution)
-    if normalized_institution and normalized_institution in context:
-        score += 12
-
-    normalized_course = normalize_text(course)
-    if normalized_course and normalized_course in context:
-        score += 8
-
-    return min(score, 100)
-
-
-def search_lattes_candidates(
-    name: str,
-    institution: str = "",
-    course: str = "",
-    limit: int = 5,
-) -> list[dict[str, Any]]:
-    """
-    Descobre currículos públicos pelo nome usando resultados de busca.
-
-    Esta função não executa o ScriptLattes. Ela apenas encontra URLs/IDs
-    candidatos que poderão ser entregues ao extrator.
-    """
-    clean_name = str(name or "").strip()
-    if not clean_name:
-        return []
-
-    query_parts = [f'"{clean_name}"', "site:lattes.cnpq.br"]
-
-    if institution:
-        query_parts.append(f'"{institution}"')
-
-    response = requests.get(
-        DEFAULT_SEARCH_URL,
-        params={"q": " ".join(query_parts)},
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 Chrome/126 Safari/537.36"
-            )
-        },
-        timeout=25,
-    )
-    response.raise_for_status()
-
-    soup = BeautifulSoup(response.text, "html.parser")
-    candidates: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-
-    for result in soup.select(".result"):
-        anchor = result.select_one(".result__a")
-
-        if anchor is None:
-            continue
-
-        title = anchor.get_text(" ", strip=True)
-        href = _decode_duckduckgo_url(anchor.get("href", ""))
-
-        snippet_element = result.select_one(".result__snippet")
-        snippet = (
-            snippet_element.get_text(" ", strip=True)
-            if snippet_element is not None
-            else ""
-        )
-
-        lattes_id = extract_lattes_id(href)
-
-        if not lattes_id:
-            lattes_id = extract_lattes_id(
-                f"{title} {snippet} {result.get_text(' ', strip=True)}"
-            )
-
-        if not lattes_id or lattes_id in seen_ids:
-            continue
-
-        seen_ids.add(lattes_id)
-
-        candidates.append(
-            {
-                "id_lattes": lattes_id,
-                "url": canonical_lattes_url(lattes_id),
-                "titulo": title,
-                "resumo": snippet,
-                "score": _candidate_score(
-                    expected_name=clean_name,
-                    title=title,
-                    snippet=snippet,
-                    institution=institution,
-                    course=course,
-                ),
-            }
-        )
-
-    candidates.sort(
-        key=lambda candidate: candidate["score"],
-        reverse=True,
-    )
-
-    return candidates[:limit]
+def _subprocess_environment() -> dict[str, str]:
+    # O coletor precisa do ambiente do sistema, nunca das credenciais do Trajetto.
+    allowed = {
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "PATH",
+        "PATHEXT",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "HOME",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "PROGRAMDATA",
+        "LANG",
+        "LC_ALL",
+        "DISPLAY",
+        "XDG_CACHE_HOME",
+        "XDG_RUNTIME_DIR",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "REQUESTS_CA_BUNDLE",
+    }
+    environment = {key: value for key, value in os.environ.items() if key.upper() in allowed}
+    environment["PYTHONUTF8"] = "1"
+    return environment
 
 
 def _replace_config_value(
@@ -190,9 +77,7 @@ def _replace_config_value(
     value: str,
 ) -> str:
     line = f"{key} = {value}"
-    pattern = re.compile(
-        rf"(?m)^\s*{re.escape(key)}\s*=.*$"
-    )
+    pattern = re.compile(rf"(?m)^\s*{re.escape(key)}\s*=.*$")
 
     if pattern.search(content):
         return pattern.sub(line, content, count=1)
@@ -217,182 +102,125 @@ def _load_generated_json(
     ]
 
     if not json_files:
-        raise LattesIntegrationError(
-            "O ScriptLattes terminou sem gerar o JSON individual."
-        )
-
-    fallback: tuple[dict[str, Any], Path] | None = None
+        raise LattesIntegrationError("O ScriptLattes terminou sem gerar o JSON individual.")
 
     for json_path in json_files:
         try:
+            if (
+                json_path.is_symlink()
+                or not json_path.resolve().is_relative_to(output_dir.resolve())
+                or json_path.stat().st_size > MAX_LATTES_JSON_BYTES
+            ):
+                continue
             with json_path.open("r", encoding="utf-8") as file:
                 data = json.load(file)
-        except (OSError, json.JSONDecodeError):
+        except (OSError, UnicodeError, ValueError, RecursionError):
             continue
-
-        if fallback is None:
-            fallback = (data, json_path)
-
-        serialized_head = json.dumps(
-            data.get("informacoes_pessoais", data),
-            ensure_ascii=False,
-        )[:3000]
-
-        if lattes_id in serialized_head or lattes_id in json_path.name:
+        if not isinstance(data, dict):
+            continue
+        personal = data.get("informacoes_pessoais")
+        # O nome do arquivo ou uma citação ao ID não comprovam a identidade do currículo.
+        if isinstance(personal, dict) and str(personal.get("id_lattes")) == lattes_id:
             return data, json_path
-
-    if fallback is not None:
-        return fallback
-
-    raise LattesIntegrationError(
-        "Os arquivos JSON gerados não puderam ser lidos."
-    )
+    raise LattesIntegrationError("O currículo gerado não corresponde ao identificador solicitado.")
 
 
 def run_script_lattes(
     lattes_id: str,
     student_name: str,
 ) -> dict[str, Any]:
-    """
-    Executa o ScriptLattes em um subprocesso isolado para um pesquisador.
-    """
-    script_dir_value = os.environ.get("SCRIPTLATTES_DIR", "").strip()
-
-    if not script_dir_value:
-        raise LattesIntegrationError(
-            "Defina SCRIPTLATTES_DIR no arquivo .env."
-        )
-
-    script_dir = Path(script_dir_value).expanduser().resolve()
+    """Executa o ScriptLattes em diretório temporário e descarta os artefatos ao final."""
+    if not isinstance(lattes_id, str) or not re.fullmatch(r"[0-9]{16}", lattes_id):
+        raise LattesIntegrationError("Informe um identificador Lattes válido.")
+    if (
+        not isinstance(student_name, str)
+        or not 1 <= len(student_name.strip()) <= 120
+        or any(ord(character) < 32 or ord(character) == 127 for character in student_name)
+    ):
+        raise LattesIntegrationError("Informe um nome válido para a consulta Lattes.")
+    default_script_dir = BASE_DIR / "integrations" / "scriptLattes"
+    script_dir = (
+        Path(os.environ.get("SCRIPTLATTES_DIR", str(default_script_dir)).strip())
+        .expanduser()
+        .resolve()
+    )
     script_entry = script_dir / "scriptLattes.py"
 
     if not script_entry.is_file():
-        raise LattesIntegrationError(
-            f"scriptLattes.py não encontrado em: {script_dir}"
+        raise LattesIntegrationError("O componente de consulta Lattes não está disponível.")
+
+    template_path = (
+        Path(
+            os.environ.get("SCRIPTLATTES_TEMPLATE", str(script_dir / "exemplo" / "teste-01.config"))
         )
-
-    template_value = os.environ.get(
-        "SCRIPTLATTES_TEMPLATE",
-        str(script_dir / "exemplo" / "teste-01.config"),
+        .expanduser()
+        .resolve()
     )
-    template_path = Path(template_value).expanduser().resolve()
-
     if not template_path.is_file():
-        raise LattesIntegrationError(
-            f"Template de configuração não encontrado: {template_path}"
+        raise LattesIntegrationError("A configuração da consulta Lattes não está disponível.")
+
+    timeout_seconds = int(os.environ.get("LATTES_TIMEOUT_SECONDS", "120"))
+    environment = _subprocess_environment()
+
+    with tempfile.TemporaryDirectory(prefix="trajetto_lattes_") as temp_dir:
+        run_dir = Path(temp_dir)
+        output_dir = run_dir / "saida"
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        list_path = run_dir / "pesquisador.list"
+        config_path = run_dir / "trajetto.config"
+        # A lista usa vírgula como separador e # como comentário; o nome é somente texto.
+        list_name = re.sub(r"[,#;]", " ", student_name).strip()
+        list_path.write_text(f"{lattes_id}, {list_name}\n", encoding="utf-8")
+
+        config_content = template_path.read_text(encoding="utf-8")
+        config_content = _replace_config_value(
+            config_content, "global-nome_do_grupo", _safe_group_name(student_name)
         )
-
-    runs_root = Path(
-        os.environ.get(
-            "LATTES_RUNS_DIR",
-            str(Path.cwd() / "data" / "lattes_runs"),
+        config_content = _replace_config_value(
+            config_content, "global-arquivo_de_entrada", list_path.as_posix()
         )
-    ).expanduser().resolve()
-    runs_root.mkdir(parents=True, exist_ok=True)
-
-    run_id = (
-        datetime.now().strftime("%Y%m%d_%H%M%S")
-        + "_"
-        + uuid.uuid4().hex[:8]
-    )
-    run_dir = runs_root / run_id
-    output_dir = run_dir / "saida"
-    run_dir.mkdir(parents=True, exist_ok=False)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    list_path = run_dir / "pesquisador.list"
-    config_path = run_dir / "trajetto.config"
-
-    list_path.write_text(
-        f"{lattes_id}, {student_name}\n",
-        encoding="utf-8",
-    )
-
-    config_content = template_path.read_text(encoding="utf-8")
-    config_content = _replace_config_value(
-        config_content,
-        "global-nome_do_grupo",
-        _safe_group_name(student_name),
-    )
-    config_content = _replace_config_value(
-        config_content,
-        "global-arquivo_de_entrada",
-        list_path.as_posix(),
-    )
-    config_content = _replace_config_value(
-        config_content,
-        "global-diretorio_de_saida",
-        f"{output_dir.as_posix()}/",
-    )
-    config_content = _replace_config_value(
-        config_content,
-        "global-itens_ate_o_ano",
-        str(datetime.now().year),
-    )
-
-    # Para um único egresso, os grafos não são necessários.
-    config_content = _replace_config_value(
-        config_content,
-        "grafo-mostrar_grafo_de_colaboracoes",
-        "nao",
-    )
-
-    config_path.write_text(
-        config_content,
-        encoding="utf-8",
-    )
-
-    timeout_seconds = int(
-        os.environ.get("LATTES_TIMEOUT_SECONDS", "300")
-    )
-
-    environment = os.environ.copy()
-    environment["PYTHONUTF8"] = "1"
-
-    command = [
-        sys.executable,
-        str(script_entry),
-        str(config_path),
-    ]
-
-    try:
-        process = subprocess.run(
-            command,
-            cwd=str(script_dir),
-            env=environment,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_seconds,
-            check=False,
+        config_content = _replace_config_value(
+            config_content, "global-diretorio_de_saida", f"{output_dir.as_posix()}/"
         )
-    except subprocess.TimeoutExpired as exc:
-        raise LattesIntegrationError(
-            f"O ScriptLattes excedeu {timeout_seconds} segundos."
-        ) from exc
-
-    if process.returncode != 0:
-        log = (
-            f"{process.stdout}\n{process.stderr}"
-        ).strip()[-5000:]
-
-        raise LattesIntegrationError(
-            "O ScriptLattes terminou com erro. "
-            f"Log final:\n{log}"
+        config_content = _replace_config_value(
+            config_content,
+            "global-diretorio_de_armazenamento_de_cvs",
+            f"{run_dir.as_posix()}/cache/",
         )
+        config_content = _replace_config_value(
+            config_content, "global-itens_ate_o_ano", str(datetime.now().year)
+        )
+        config_content = _replace_config_value(
+            config_content, "grafo-mostrar_grafo_de_colaboracoes", "nao"
+        )
+        config_path.write_text(config_content, encoding="utf-8")
 
-    raw_data, json_path = _load_generated_json(
-        output_dir=output_dir,
-        lattes_id=lattes_id,
-    )
+        try:
+            process = subprocess.run(
+                [sys.executable, str(script_entry), str(config_path)],
+                cwd=str(script_dir),
+                env=environment,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_seconds,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise LattesIntegrationError(
+                f"O ScriptLattes excedeu {timeout_seconds} segundos."
+            ) from exc
 
-    return {
-        "raw_data": raw_data,
-        "json_path": str(json_path),
-        "run_directory": str(run_dir),
-        "stdout": process.stdout[-3000:],
-    }
+        if process.returncode != 0:
+            raise LattesIntegrationError("A consulta Lattes não pôde ser concluída.")
+
+        raw_data, _ = _load_generated_json(output_dir=output_dir, lattes_id=lattes_id)
+        return {
+            "raw_data": raw_data,
+        }
 
 
 def _limit_value(
@@ -400,17 +228,13 @@ def _limit_value(
     max_items: int = 8,
     depth: int = 0,
 ) -> Any:
-    """
-    Reduz o JSON antes de enviá-lo ao modelo, evitando prompts gigantes.
-    O JSON completo continua salvo no diretório da execução.
-    """
+    """Reduz o JSON antes de enviá-lo ao modelo, evitando prompts desnecessariamente grandes."""
     if depth >= 6:
         return str(value)[:1000]
 
     if isinstance(value, list):
         return [
-            _limit_value(item, max_items=max_items, depth=depth + 1)
-            for item in value[:max_items]
+            _limit_value(item, max_items=max_items, depth=depth + 1) for item in value[:max_items]
         ]
 
     if isinstance(value, dict):
@@ -461,9 +285,7 @@ def compact_lattes_data(
     if not selected:
         selected = raw_data
 
-    max_items = int(
-        os.environ.get("LATTES_MAX_ITEMS_PER_SECTION", "8")
-    )
+    max_items = int(os.environ.get("LATTES_MAX_ITEMS_PER_SECTION", "8"))
 
     return _limit_value(
         selected,
@@ -477,89 +299,36 @@ def get_lattes_data(
     institution: str = "",
     course: str = "",
 ) -> dict[str, Any]:
-    """
-    Descobre o currículo pelo nome e executa o ScriptLattes.
+    """Extrai exatamente o currículo Lattes informado no formulário."""
+    del institution, course
 
-    Retorna erro estruturado em vez de interromper as demais fontes.
-    """
-    candidates: list[dict[str, Any]] = []
+    lattes_id = extract_lattes_id(lattes_url_or_id)
+    if not lattes_id:
+        return {
+            "encontrado": False,
+            "status": "link_invalido",
+            "erro": "Informe um link ou ID Lattes válido com 16 dígitos.",
+        }
 
     try:
-        lattes_id = extract_lattes_id(lattes_url_or_id)
-
-        if not lattes_id:
-            candidates = search_lattes_candidates(
-                name=student_name,
-                institution=institution,
-                course=course,
-            )
-
-            if not candidates:
-                return {
-                    "encontrado": False,
-                    "status": "nao_encontrado",
-                    "erro": (
-                        "Nenhum currículo Lattes foi encontrado "
-                        "automaticamente pelo nome."
-                    ),
-                }
-
-            best_candidate = candidates[0]
-            minimum_score = int(
-                os.environ.get("LATTES_AUTO_SCORE", "65")
-            )
-
-            if best_candidate["score"] < minimum_score:
-                return {
-                    "encontrado": False,
-                    "status": "confirmacao_necessaria",
-                    "erro": (
-                        "Foram encontrados candidatos, mas nenhum "
-                        "atingiu a confiança mínima."
-                    ),
-                    "candidatos": candidates,
-                }
-
-            lattes_id = best_candidate["id_lattes"]
-        else:
-            best_candidate = {
-                "id_lattes": lattes_id,
-                "url": canonical_lattes_url(lattes_id),
-                "score": 100,
-                "titulo": student_name,
-                "resumo": "ID informado diretamente.",
-            }
-
         execution = run_script_lattes(
             lattes_id=lattes_id,
             student_name=student_name,
         )
-
         return {
             "encontrado": True,
             "status": "extraido",
             "fonte": "Lattes",
             "id_lattes": lattes_id,
             "url": canonical_lattes_url(lattes_id),
-            "score_descoberta": best_candidate.get("score"),
-            "candidato": best_candidate,
-            "dados": compact_lattes_data(
-                execution["raw_data"]
-            ),
-            "arquivo_json": execution["json_path"],
+            "dados": compact_lattes_data(execution["raw_data"]),
         }
-
-    except requests.RequestException as exc:
-        return {
-            "encontrado": False,
-            "status": "erro_busca",
-            "erro": f"Falha ao pesquisar o Lattes: {exc}",
-            "candidatos": candidates,
-        }
-    except (OSError, ValueError, LattesIntegrationError) as exc:
+    except (OSError, ValueError, LattesIntegrationError):
         return {
             "encontrado": False,
             "status": "erro_extracao",
-            "erro": str(exc),
-            "candidatos": candidates,
+            "fonte": "Lattes",
+            "id_lattes": lattes_id,
+            "url": canonical_lattes_url(lattes_id),
+            "erro": "Não foi possível coletar o currículo Lattes nesta consulta.",
         }
