@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+data/
+outputs/
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+node_modules/
+*.tsbuildinfo
+frontend/dist/
+*.log
