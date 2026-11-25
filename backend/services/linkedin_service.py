@@ -77,7 +77,7 @@ def _looks_like_credit_error(detail: str) -> bool:
     )
 
 
-def _unwrap_success_payload(payload: Any) -> tuple[Any, str]:
+def _unwrap_success_payload(payload: Any, *, allow_empty_list: bool = False) -> tuple[Any, str]:
     """
     Normaliza o envelope padrão da LinkdAPI.
 
@@ -99,7 +99,7 @@ def _unwrap_success_payload(payload: Any) -> tuple[Any, str]:
 
     if "data" in payload:
         data = payload.get("data")
-        if data in (None, "", [], {}):
+        if data in (None, "", {}) or (data == [] and not allow_empty_list):
             return None, str(payload.get("message") or "A LinkdAPI não retornou dados do perfil.")
         return data, ""
 
@@ -178,7 +178,9 @@ def _request(
                 continue
             return result
 
-        data, envelope_error = _unwrap_success_payload(payload)
+        data, envelope_error = _unwrap_success_payload(
+            payload, allow_empty_list=endpoint == "/profile/certifications"
+        )
         if envelope_error:
             lowered = envelope_error.casefold()
             transient = any(
@@ -274,7 +276,7 @@ def _complete_certifications(data: dict[str, Any], urn: str) -> dict[str, Any]:
     # O perfil completo pode vir sem essa seção; o endpoint dedicado também é usado na coleta parcial.
     result = _request("/profile/certifications", {"urn": urn}, retry_transient=False) if urn else {}
     section = result.get("data")
-    records = section.get("certifications") if isinstance(section, dict) else None
+    records = section.get("certifications") if isinstance(section, dict) else section
     if result.get("ok") and isinstance(records, list):
         data["certifications"] = records
         metadata["certificacoes"] = {

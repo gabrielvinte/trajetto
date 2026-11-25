@@ -1,10 +1,14 @@
 import json
+from copy import deepcopy
+from datetime import UTC, datetime
 from string import Template
 from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from backend.utils.linkedin import current_positions, profile_titles
+from backend.errors import AnalysisValidationError
+from backend.followup import FOLLOWUP_SCHEMA, empty_answers
+from backend.utils.linkedin import current_positions, merge_certification_titles, profile_titles
 from backend.utils.normalization import extract_years, fold_text, normalize_text
 from config import BASE_DIR
 
@@ -22,6 +26,7 @@ ANALYSIS_JSON_SCHEMA = {
         "additionalProperties": False,
         "properties": {
             "nome": {"type": "string"},
+            "respostas_acompanhamento": FOLLOWUP_SCHEMA,
             "cargo_atual": {"type": "string"},
             "empresa_atual": {"type": "string"},
             "localizacao": {"type": "string"},
@@ -99,6 +104,7 @@ ANALYSIS_JSON_SCHEMA = {
         },
         "required": [
             "nome",
+            "respostas_acompanhamento",
             "cargo_atual",
             "empresa_atual",
             "localizacao",
@@ -266,10 +272,14 @@ INSERTION_VALUES = [
 
 _PROMPT = Template((BASE_DIR / "backend/prompts/analysis.txt").read_text(encoding="utf-8"))
 _VALIDATOR = Draft202012Validator(ANALYSIS_JSON_SCHEMA["schema"])
+_QUESTION_VALIDATORS = {
+    key: Draft202012Validator(schema) for key, schema in FOLLOWUP_SCHEMA["properties"].items()
+}
 
 
 def build_analysis_prompt(student_info: dict[str, Any], source_data: dict[str, Any]) -> str:
     return _PROMPT.substitute(
+        analysis_date=datetime.now(UTC).date().isoformat(),
         **{
             key: student_info.get(key) or ""
             for key in ("name", "email", "course", "graduation_year")
@@ -300,14 +310,102 @@ def _normalize(value: Any) -> Any:
     return normalize_text(value) if isinstance(value, str) else value
 
 
+def _prepare_agent_result(result: Any) -> tuple[Any, int]:
+    """Aceita ausência explícita de dados sem transformar um erro em evidência."""
+    if not isinstance(result, dict):
+        return result, 0
+    prepared = deepcopy(result)
+    # O backend recalcula estes dois resultados em ground_followup. Webhooks
+    # anteriores podem omiti-los; os padrões abaixo são abstenções, nunca fatos.
+    prepared.setdefault("situacao_continuidade_academica", "Não identificada")
+    prepared.setdefault("evidencias_relacao_formacao", [])
+
+    def normalize_nulls(value: Any, schema: dict[str, Any]) -> Any:
+        if (
+            schema.get("enum") == ACADEMIC_CONTINUITY_VALUES
+            and isinstance(value, str)
+            and fold_text(value) in {"", "nao identificado", "nao informado", "nao informada"}
+        ):
+            return "Não identificada"
+        if value is None:
+            expected = schema.get("type")
+            if expected == "string":
+                return (
+                    "Não identificada" if schema.get("enum") == ACADEMIC_CONTINUITY_VALUES else ""
+                )
+            if expected == "array":
+                return []
+        if isinstance(value, dict):
+            return {
+                key: normalize_nulls(item, schema.get("properties", {}).get(key, {}))
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [normalize_nulls(item, schema.get("items", {})) for item in value]
+        return value
+
+    # Campos existentes continuam obrigatórios. null é apenas ausência explícita,
+    # não autorização para corrigir tipos arbitrários ou inventar campos.
+    for key, schema in ANALYSIS_JSON_SCHEMA["schema"]["properties"].items():
+        if key in prepared and key != "respostas_acompanhamento":
+            prepared[key] = normalize_nulls(prepared[key], schema)
+    if "ano_primeiro_emprego" in prepared and prepared["ano_primeiro_emprego"] is None:
+        prepared["ano_primeiro_emprego"] = 0
+
+    supplied = prepared.get("respostas_acompanhamento")
+    supplied = supplied if isinstance(supplied, dict) else {}
+    answers = empty_answers()
+    rejected = 0
+    for key, validator in _QUESTION_VALIDATORS.items():
+        item = supplied.get(key)
+        if isinstance(item, dict):
+            # Comentários e URLs opcionais do modelo não são usados como dados.
+            candidate = {name: item[name] for name in ("resposta", "evidencias") if name in item}
+            if candidate.get("resposta") in (None, "", "Não identificada", "Não informado"):
+                rejected += 1
+                continue
+            if validator.is_valid(candidate):
+                answers[key] = candidate
+                continue
+        rejected += 1
+    prepared["respostas_acompanhamento"] = answers
+    return prepared, rejected
+
+
+def _schema_failure(error) -> AnalysisValidationError:
+    schema = ANALYSIS_JSON_SCHEMA["schema"]
+    path = []
+    for part in error.absolute_path:
+        if isinstance(part, int) and schema.get("type") == "array":
+            path.append(str(part))
+            schema = schema["items"]
+        elif part in schema.get("properties", {}):
+            path.append(part)
+            schema = schema["properties"][part]
+        else:
+            path.append("campo_nao_previsto")
+            break
+    missing = tuple(
+        key
+        for key in schema.get("required", [])
+        if isinstance(error.instance, dict) and key not in error.instance
+    )
+    return AnalysisValidationError(".".join(path) or "raiz", error.validator, missing)
+
+
 def validate_analysis(result: Any) -> dict[str, Any]:
-    error = next(_VALIDATOR.iter_errors(result), None)
+    prepared, rejected = _prepare_agent_result(result)
+    error = next(_VALIDATOR.iter_errors(prepared), None)
     if error is not None:
-        path = ".".join(str(part) for part in error.absolute_path) or "raiz"
-        raise ValueError(
-            f"A análise do agente não segue o schema esperado (campo: {path}; regra: {error.validator})."
+        raise _schema_failure(error)
+    normalized = _normalize(prepared)
+    if rejected:
+        warning = (
+            f"O agente omitiu ou retornou formato inválido em {rejected} "
+            f"{'pergunta' if rejected == 1 else 'perguntas'} de "
+            "acompanhamento. Respostas sem evidência válida não foram presumidas."
         )
-    normalized = _normalize(result)
+        normalized["limitacoes"] = [*(normalized.get("limitacoes") or [])[:4], warning]
     # O agente usa zero para ano desconhecido; internamente isso permite inferir o ano pelo histórico.
     if normalized["ano_primeiro_emprego"] == 0:
         normalized["ano_primeiro_emprego"] = None
@@ -340,7 +438,9 @@ def preserve_certifications(result: dict[str, Any], source_data: dict[str, Any])
         ("name", "certificationName"),
     )
     output = dict(result)
-    output["certificacoes"] = _unique_titles([*(result.get("certificacoes") or []), *collected])
+    output["certificacoes"] = merge_certification_titles(
+        result.get("certificacoes") or [], linkedin
+    )
     if collected:
         output["redes_analisadas"] = list(
             dict.fromkeys([*(result.get("redes_analisadas") or []), "LinkedIn"])

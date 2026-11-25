@@ -166,3 +166,19 @@ def validate_saved_record(data: Any) -> None:
         _validate_report_field(
             content["cursos_complementares"], {"type": "array", "items": {"type": "string"}}
         )
+    if "sugestao_organizacao" in content:
+        _validate_report_field(
+            content["sugestao_organizacao"],
+            {
+                "type": "object",
+                "properties": {"empresa": {"type": "string"}, "tipo": {"type": "string"}},
+            },
+        )
+    for field in (
+        "desenvolvimento_profissional",
+        "registro_profissional",
+        "modalidade_profissional",
+        "situacao_pos_graduacao",
+    ):
+        if field in content:
+            _validate_report_field(content[field], {"type": "string"})

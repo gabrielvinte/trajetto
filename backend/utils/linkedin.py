@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Any
 
 from backend.utils.normalization import fold_text, normalize_text
@@ -44,6 +45,46 @@ def profile_titles(profile: Any, sections: set[str], title_fields: tuple[str, ..
     return titles
 
 
+def merge_certification_titles(existing: list[Any], profile: Any) -> list[str]:
+    """Reconhece título e título com emissor como o mesmo certificado coletado."""
+    sections = {
+        "certifications",
+        "certificacoes",
+        "licensesandcertifications",
+        "licenses_and_certifications",
+    }
+    collected = profile_titles(profile, sections, ("name", "certificationName"))
+    aliases = {fold_text(title): fold_text(title) for title in collected}
+
+    def visit(value: Any, in_section: bool = False):
+        if isinstance(value, list):
+            for item in value:
+                visit(item, in_section)
+        elif isinstance(value, dict):
+            if in_section and (title := _text_field(value, "name", "certificationName")):
+                company = value.get("company")
+                issuer = _text_field(value, "authority", "issuedBy") or (
+                    _text_field(company, "name") if isinstance(company, dict) else ""
+                )
+                if issuer:
+                    for separator in (" - ", " – ", " — "):
+                        aliases[fold_text(title + separator + issuer)] = fold_text(title)
+            for key, item in value.items():
+                if not key.startswith("_") and isinstance(item, (dict, list)):
+                    visit(item, in_section or key.casefold() in sections)
+
+    visit(profile)
+    merged = {}
+    for value in [*existing, *collected]:
+        if not isinstance(value, str) or not (title := normalize_text(value)):
+            continue
+        folded = fold_text(title)
+        key = aliases.get(folded, folded)
+        if key not in merged or (folded != key and fold_text(merged[key]) == key):
+            merged[key] = title
+    return list(merged.values())
+
+
 def _text_field(record: dict[str, Any], *keys: str) -> str:
     for key in keys:
         value = record.get(key)
@@ -83,6 +124,9 @@ def _current_period(
     parsed = role.get("durationParsed")
     parsed = parsed if isinstance(parsed, dict) else {}
     start = _date(role.get("start") or role.get("startDate") or parsed.get("start"))
+    now = datetime.now(UTC)
+    if start > (now.year, now.month):
+        return False, start
     end = role.get("end", role.get("endDate", parsed.get("end")))
     if _date(end)[0]:
         return False, start

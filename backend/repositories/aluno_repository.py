@@ -175,6 +175,8 @@ class AlunoRepository:
             "network_urls",
             "saved_at",
         }
+        if settings.supabase_store_raw_data:
+            allowed_columns.add("raw_data")
         return {key: value for key, value in record.items() if key in allowed_columns}
 
     def _upsert_supabase(self, record: dict[str, Any]) -> dict[str, Any]:
@@ -347,24 +349,56 @@ class AlunoRepository:
         return cached
 
     def get_by_id(self, record_id: str) -> dict[str, Any] | None:
+        local_error = None
+        try:
+            local_records = self._read_local()
+        except RuntimeError as exc:
+            if not self.using_supabase:
+                raise
+            local_error = exc
+            local_records = []
+        local = next(
+            (
+                record
+                for record in local_records
+                if str(record.get("id")) == str(record_id)
+                or str(record.get("remote_id")) == str(record_id)
+            ),
+            None,
+        )
+        if (
+            local
+            and str(local.get("id")) == str(record_id)
+            and local.get("storage_status") != "supabase"
+        ):
+            return local
         if self.using_supabase:
             try:
                 db = get_supabase_client()
-                res = db.table(self.table_name).select("*").eq("id", record_id).execute()
+                remote_id = (local or {}).get("remote_id") or record_id
+                res = db.table(self.table_name).select("*").eq("id", remote_id).execute()
                 if res.data:
                     remote = res.data[0]
+                    # A base compartilhada pode não guardar o material das fontes. Só
+                    # devolvemos a cópia local quando pertence à mesma versão do relatório.
+                    if (
+                        not remote.get("raw_data")
+                        and local
+                        and local.get("storage_status") == "supabase"
+                        and str(local.get("remote_id")) == str(remote["id"])
+                        and local.get("extracted_content") == remote.get("extracted_content")
+                        and local.get("network_urls") == remote.get("network_urls")
+                    ):
+                        remote = {**remote, "raw_data": local.get("raw_data") or {}}
                     return {**remote, "remote_id": remote["id"]}
             except Exception as exc:
                 logger.warning(
                     "Supabase indisponível ao consultar; tentando local (%s).", type(exc).__name__
                 )
 
-        for record in self._read_local():
-            if str(record.get("id")) == str(record_id) or str(record.get("remote_id")) == str(
-                record_id
-            ):
-                return record
-        return None
+        if local_error:
+            raise local_error
+        return local
 
     def upsert_by_name(self, record: dict[str, Any]) -> dict[str, Any]:
         with self._mutation_lock:
@@ -390,13 +424,21 @@ class AlunoRepository:
                 remote_id = remote.get("id") if isinstance(remote, dict) else None
 
                 local_record["remote_id"] = remote_id
+                if (
+                    settings.supabase_store_raw_data
+                    and "raw_data" in local_record
+                    and (remote.get("raw_data") != local_record["raw_data"])
+                ):
+                    raise RuntimeError("A base compartilhada não confirmou os dados das fontes.")
                 local_record["storage_status"] = "supabase"
                 local_record["sync_error"] = None
                 local_record = self._upsert_local(local_record)
 
                 # Mantém os campos locais completos e apenas acrescenta metadados remotos.
                 result = dict(local_record)
-                result["remote_record"] = remote
+                result["remote_record"] = {
+                    key: value for key, value in remote.items() if key != "raw_data"
+                }
                 return result
             except Exception as exc:
                 logger.warning(

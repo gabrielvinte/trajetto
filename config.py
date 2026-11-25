@@ -29,6 +29,7 @@ class Settings:
     supabase_url: str = os.getenv("SUPABASE_URL", "").strip()
     supabase_key: str = os.getenv("SUPABASE_KEY", "").strip()
     supabase_table_alunos: str = os.getenv("SUPABASE_TABLE_ALUNOS", "alunos")
+    supabase_store_raw_data: bool = os.getenv("SUPABASE_STORE_RAW_DATA", "").lower() == "true"
 
     iflow_webhook_url: str = os.getenv("IFLOW_WEBHOOK_URL", "").strip()
     iflow_allow_local_http: bool = os.getenv("IFLOW_ALLOW_LOCAL_HTTP", "false").lower() == "true"

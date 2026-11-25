@@ -116,6 +116,11 @@ def init_security(app):
         )
         if production:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        if request.path.startswith("/api/") or response.mimetype == "text/html":
+        # A política acompanha o endpoint mesmo quando ele ganha um alias fora de /api.
+        if (
+            request.endpoint != "static"
+            or response.mimetype == "text/html"
+            or response.status_code >= 400
+        ):
             response.headers["Cache-Control"] = "no-store"
         return response

@@ -32,6 +32,14 @@ export function AnalysisStatusCard({
   const sources = Object.entries(status.source_discovery || {})
     .filter(([, value]) => value?.encontrado)
     .map(([name]) => name);
+  const sourceNotices = Object.entries(status.source_discovery || {}).flatMap(
+    ([name, source]) => {
+      const message = source?.erro || source?.aviso;
+      return typeof message === "string" && message.trim()
+        ? [{ name, message }]
+        : [];
+    },
+  );
   const failureTitle =
     status.status === "start_failed" ? "Análise não iniciada" : "Análise interrompida";
   const title = trackingError
@@ -87,6 +95,13 @@ export function AnalysisStatusCard({
           <dt className="font-medium text-slate-700">Fontes consultadas</dt>
           <dd className="mt-1 break-words text-slate-600">{sources.join(", ")}</dd>
         </dl>
+      )}
+      {sourceNotices.length > 0 && (
+        <ul className="mt-3 space-y-1 text-sm text-slate-600">
+          {sourceNotices.map(({ name, message }) => (
+            <li key={name} className="break-words">{message}</li>
+          ))}
+        </ul>
       )}
 
       {completed && (canSave || canExport) && (

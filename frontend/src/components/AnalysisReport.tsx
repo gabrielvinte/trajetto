@@ -12,6 +12,7 @@ function text(value: unknown, fallback = "Não identificado") {
 }
 
 export function AnalysisReport({ data }: { data: ExtractedContent }) {
+  const collectedAt = data.consulta_fontes_em ? new Date(data.consulta_fontes_em) : null;
   return (
     <section className="mt-8 card overflow-hidden animate-card-in">
       <header className="border-b border-slate-200 px-5 py-6 sm:px-7">
@@ -27,9 +28,14 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
           </span>
           {present(data.empresa_atual) && <> · {text(data.empresa_atual)}</>}
         </p>
+        {collectedAt && !Number.isNaN(collectedAt.getTime()) && (
+          <p className="mt-3 text-xs text-slate-500">
+            Fontes consultadas em {collectedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.
+          </p>
+        )}
       </header>
 
-      <div className="grid gap-3 border-b border-slate-200 bg-slate-50 p-5 sm:grid-cols-2 lg:grid-cols-5 sm:p-6">
+      <div className="grid gap-3 border-b border-slate-200 bg-slate-50 p-5 sm:grid-cols-2 lg:grid-cols-3 sm:p-6">
         <Summary
           label="Situação profissional"
           value={text(data.situacao_profissional_atual)}
@@ -42,6 +48,11 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
           )}
         />
         <Summary
+          label="Tipo de organização"
+          value={text(data.sugestao_organizacao?.tipo || data.tipo_organizacao_atual)}
+          detail={data.sugestao_organizacao && "Sugestão do agente · sem fonte confirmada"}
+        />
+        <Summary
           label="Trajetória e formação recebida"
           value={text(data.classificacao_relacao_formacao)}
         />
@@ -50,12 +61,17 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
           value={text(data.atuacao_atual_relacao_formacao)}
         />
         <Summary
-          label="Momento de inserção"
+          label="Primeiro registro e graduação"
           value={text(data.momento_insercao_profissional)}
         />
       </div>
 
       <div className="space-y-8 p-5 sm:p-7">
+        {!data.acompanhamento_versao && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+            Relatório gerado com critérios anteriores. Atualize a análise para revisar as informações e suas evidências.
+          </p>
+        )}
         <Section title="Síntese da trajetória">
           <Card className="p-5">
             <p className="text-sm leading-7 text-slate-700">
@@ -83,6 +99,14 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
               body={text(data.empresa_atual, "Empresa não identificada")}
             />
           </div>
+          {(present(data.modalidade_profissional) || present(data.regime_trabalho) || present(data.primeiro_emprego) || present(data.ano_primeiro_emprego_calculado)) && (
+            <dl className="mt-4 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:grid-cols-3">
+              {present(data.modalidade_profissional) && <Detail label="Modalidade de atuação" value={data.modalidade_profissional} />}
+              {present(data.regime_trabalho) && <Detail label="Dedicação informada" value={data.regime_trabalho} />}
+              {present(data.primeiro_emprego) && <Detail label="Primeira experiência identificada" value={data.primeiro_emprego} />}
+              {present(data.ano_primeiro_emprego_calculado) && <Detail label="Início do histórico disponível" value={data.ano_primeiro_emprego_calculado} />}
+            </dl>
+          )}
         </Section>
 
         <Section title="Comparação entre a atuação do egresso e a formação recebida">
@@ -111,6 +135,9 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
         </Section>
 
         <Section title="Trajetória profissional">
+          {present(data.desenvolvimento_profissional) && (
+            <p className="mb-4 text-sm leading-7 text-slate-600">{data.desenvolvimento_profissional}</p>
+          )}
           <CareerTimeline items={data.historico_profissional || []} />
         </Section>
 
@@ -136,7 +163,7 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
                   </div>
                   {present(data.ano_formacao_institucional) && (
                     <div className="mt-1 text-xs text-slate-500">
-                      Ano de formação: {text(data.ano_formacao_institucional)}
+                      Ano de formação no cadastro: {text(data.ano_formacao_institucional)}
                     </div>
                   )}
                 </div>
@@ -199,6 +226,11 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
               <div className="text-xs font-medium uppercase tracking-[0.08em] text-slate-400">
                 Estudos após a graduação
               </div>
+              {present(data.situacao_pos_graduacao) && (
+                <div className="mt-3 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-800">
+                  Pós-graduação: {data.situacao_pos_graduacao}
+                </div>
+              )}
               <p className="mt-3 text-sm leading-7 text-slate-700">
                 {text(
                   data.continuidade_formativa,
@@ -207,6 +239,14 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
               </p>
             </Card>
           </div>
+        </Section>
+
+        <Section title="Registro profissional">
+          <Card className="p-5">
+            <p className="text-sm leading-7 text-slate-700">
+              {text(data.registro_profissional, "As fontes consultadas não documentam inscrição em conselho profissional.")}
+            </p>
+          </Card>
         </Section>
 
         <Section title="Síntese para acompanhamento">
@@ -226,7 +266,16 @@ export function AnalysisReport({ data }: { data: ExtractedContent }) {
   );
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: unknown }) {
+  return (
+    <div>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-1 text-sm font-medium text-slate-800">{text(value)}</dd>
+    </div>
+  );
+}
+
+function Summary({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
@@ -235,6 +284,7 @@ function Summary({ label, value }: { label: string; value: string }) {
       <div className="mt-2 text-sm font-medium leading-5 text-slate-900">
         {value}
       </div>
+      {detail && <p className="mt-1 text-xs text-slate-600">{detail}</p>}
     </div>
   );
 }
@@ -374,7 +424,25 @@ function EmptyText({ text: label }: { text: string }) {
 
 function EvidenceAccordion({ data }: { data: ExtractedContent }) {
   const [open, setOpen] = useState(false);
-  const evidences = data.evidencias || [];
+  const candidates = [
+    ...Object.values(data.respostas_acompanhamento || {}).flatMap((item) =>
+      item.evidencias.map((evidence) => ({
+        fonte: evidence.fonte,
+        campo: evidence.campo,
+        descricao: evidence.trecho,
+        url: evidence.url,
+        rotulo: evidence.rotulo,
+      })),
+    ),
+    ...(data.evidencias || []),
+  ];
+  const seen = new Set<string>();
+  const evidences = candidates.filter((item) => {
+    const key = `${item.fonte}|${item.campo}|${item.descricao}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
       <button
@@ -435,7 +503,16 @@ function EvidenceAccordion({ data }: { data: ExtractedContent }) {
                     {text(item.fonte, "Fonte pública")}
                   </span>
                   <span className="text-slate-500">
-                    {text(item.campo, "—")}
+                    {item.fonte === "Google" && item.url?.startsWith("https://") ? (
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-words text-blue-700 underline"
+                      >
+                        {text(item.rotulo, "Abrir fonte")}
+                      </a>
+                    ) : text(item.campo, "—")}
                   </span>
                   <span className="leading-6 text-slate-600">
                     {text(item.descricao, "—")}

@@ -66,7 +66,18 @@ def _profile_result(
             "http_status": data.get("http_status"),
             "integration_status": data.get("integration_status"),
         }
-    return {"encontrado": True, "status": "extraido", "fonte": name, "url": url, "dados": data}
+    result = {"encontrado": True, "status": "extraido", "fonte": name, "url": url, "dados": data}
+    metadata = data.get("_trajetto_integracao")
+    if name == "LinkedIn" and isinstance(metadata, dict):
+        certificates = metadata.get("certificacoes")
+        if metadata.get("modo") == "fallback_parcial":
+            result.update(
+                status="parcial",
+                aviso="A LinkdAPI retornou apenas parte do perfil do LinkedIn.",
+            )
+        elif isinstance(certificates, dict) and certificates.get("status") == "indisponivel":
+            result["aviso"] = "A seção de certificações do LinkedIn ficou indisponível."
+    return result
 
 
 def _registered_only_result(name: str, url: str) -> dict[str, Any]:

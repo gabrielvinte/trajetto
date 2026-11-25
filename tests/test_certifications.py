@@ -39,6 +39,22 @@ class CertificationPreservationTests(unittest.TestCase):
         result = analysis.preserve_certifications(self.result(), sources)
         self.assertEqual(result["certificacoes"], ["Certificação Profissional"])
 
+    def test_issuer_suffix_does_not_duplicate_a_collected_certificate(self):
+        original = self.result(["Flutter - Udemy", "Java - DIO", "Curso - Avançado"])
+        sources = {
+            "LinkedIn": {
+                "certifications": [
+                    {"name": "Flutter", "authority": "Udemy"},
+                    {"name": "Java", "company": {"name": "DIO"}},
+                    {"name": "Curso", "authority": "Udemy"},
+                ]
+            }
+        }
+        result = analysis.preserve_certifications(original, sources)
+        self.assertEqual(
+            result["certificacoes"], ["Flutter - Udemy", "Java - DIO", "Curso - Avançado", "Curso"]
+        )
+
     def test_nested_partial_collection_preserves_certifications(self):
         sources = {
             "LinkedIn": {
@@ -178,6 +194,7 @@ class CertificationPipelineTests(unittest.TestCase):
         with (
             patch.object(analysis_service, "ensure_agent_configured"),
             patch.object(analysis_service, "collect_configured_sources", return_value=data),
+            patch.object(analysis_service, "suggest_organization_type", return_value=None),
             patch.object(
                 analysis_service, "analyze_with_agent", return_value=copy.deepcopy(ANALYSIS)
             ) as agent,

@@ -264,6 +264,7 @@ def compact_lattes_data(
         "projetos_extensao",
         "projetos_desenvolvimento",
         "areas_de_atuacao",
+        "linhas_de_pesquisa",
         "producao_bibliografica",
         "producao_tecnica",
         "patentes_registros",
@@ -287,10 +288,16 @@ def compact_lattes_data(
 
     max_items = int(os.environ.get("LATTES_MAX_ITEMS_PER_SECTION", "8"))
 
-    return _limit_value(
-        selected,
-        max_items=max_items,
-    )
+    compact = {}
+    for key, value in selected.items():
+        if key in {"formacao_academica", "atuacao_profissional"} and isinstance(value, list):
+            compact[key] = [
+                _limit_value(item, max_items=max_items, depth=2)
+                for item in value[: max(max_items, 50)]
+            ]
+        else:
+            compact[key] = _limit_value(value, max_items=max_items, depth=1)
+    return compact
 
 
 def get_lattes_data(
@@ -321,7 +328,7 @@ def get_lattes_data(
             "fonte": "Lattes",
             "id_lattes": lattes_id,
             "url": canonical_lattes_url(lattes_id),
-            "dados": compact_lattes_data(execution["raw_data"]),
+            "dados": execution["raw_data"],
         }
     except (OSError, ValueError, LattesIntegrationError):
         return {

@@ -3,7 +3,7 @@ import logging
 from flask import Blueprint, jsonify, request
 
 from backend.auth import body
-from backend.routes import limited_pdf, pdf_response
+from backend.routes import limited_pdf, pdf_response, resolve_analysis_payload
 from backend.services.aluno_service import (
     delete_egresso,
     get_egresso,
@@ -96,7 +96,7 @@ def delete_student(record_id: str):
 
 @alunos_bp.post("/save")
 def save_student():
-    data = body()
+    data = resolve_analysis_payload(body())
     try:
         record = save_egresso(data)
         storage_status = record.get("storage_status", "local")

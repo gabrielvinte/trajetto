@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from backend.auth import AccessError
-from backend.errors import analysis_error
+from backend.errors import AnalysisValidationError, analysis_error
 from backend.services.analysis_service import run_analysis
 
 logger = logging.getLogger(__name__)
@@ -97,10 +97,20 @@ def _run_background(
             status="completed",
             running=False,
             progress="Análise concluída.",
+            source_payload_available=True,
             **result,
         )
     except Exception as exc:
-        logger.exception("Falha na análise %s", analysis_id)
+        if isinstance(exc, AnalysisValidationError):
+            logger.error(
+                "Falha na análise %s: campo=%s; regra=%s; campos ausentes=%s",
+                analysis_id,
+                exc.field,
+                exc.rule,
+                ", ".join(exc.missing_fields) or "nenhum",
+            )
+        else:
+            logger.exception("Falha na análise %s", analysis_id)
         _set(
             analysis_id,
             status="failed",

@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from backend.auth import body
-from backend.routes import limited_pdf, pdf_response
+from backend.routes import limited_pdf, pdf_response, resolve_analysis_payload
 from backend.services.pdf_service import build_egresso_pdf, build_institutional_pdf
 from backend.services.report_service import build_report
 from backend.validation import validate_saved_record
@@ -39,7 +39,7 @@ def get_relatorio():
 def export_egresso_pdf():
     if len(request.get_data()) > 1024 * 1024:
         raise RequestEntityTooLarge()
-    payload = body()
+    payload = resolve_analysis_payload(body())
     try:
         validate_saved_record(payload)
         return pdf_response(build_egresso_pdf(payload))

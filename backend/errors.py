@@ -1,6 +1,19 @@
 ANALYSIS_UNAVAILABLE = "O serviço de análise está indisponível no momento."
 
 
+class AnalysisValidationError(ValueError):
+    """Diagnóstico composto apenas de nomes do schema, nunca de valores do perfil."""
+
+    def __init__(self, field: str, rule: str, missing_fields: tuple[str, ...] = ()):
+        self.field = field
+        self.rule = rule
+        self.missing_fields = missing_fields
+        missing = f" Campos ausentes: {', '.join(missing_fields)}." if missing_fields else ""
+        super().__init__(
+            f"A análise do agente não segue o schema esperado (campo: {field}; regra: {rule}).{missing}"
+        )
+
+
 class AnalysisServiceError(RuntimeError):
     def __init__(self, detail: str, public_message: str):
         super().__init__(detail)
@@ -8,6 +21,8 @@ class AnalysisServiceError(RuntimeError):
 
 
 def analysis_error(error: Exception) -> str:
+    if isinstance(error, AnalysisValidationError):
+        return str(error)
     if isinstance(error, AnalysisServiceError):
         return error.public_message
     detail = str(error).casefold()

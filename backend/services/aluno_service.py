@@ -8,6 +8,7 @@ from backend.analysis import (
     enrich_career_analysis,
     normalize_followup,
 )
+from backend.followup import followup_summary, ground_followup
 from backend.repositories.aluno_repository import SUMMARY_CONTENT_FIELDS, aluno_repository
 from backend.utils.normalization import fold_text
 from backend.validation import validate_saved_record
@@ -138,6 +139,10 @@ def get_egresso(record_id: str) -> dict[str, Any] | None:
     record = aluno_repository.get_by_id(record_id)
     if record and isinstance(record.get("extracted_content"), dict):
         content = normalize_followup(record["extracted_content"])
+        if content.get("respostas_acompanhamento"):
+            content = ground_followup(content, record.get("raw_data") or {}, record)
+        elif content:
+            content["conclusao_institucional"] = followup_summary(content)
         if content:
             content["curso_institucional"] = content.get("curso_institucional") or record.get(
                 "course"
@@ -164,6 +169,12 @@ def save_egresso(data: dict[str, Any]) -> dict[str, Any]:
     }
     if content:
         content = enrich_career_analysis(content, student_info)
+        if content.get("respostas_acompanhamento"):
+            content = ground_followup(
+                content,
+                data.get("raw_data") or {},
+                {**student_info, "network_urls": data.get("network_urls") or {}},
+            )
 
     record = {
         "student_name": name,

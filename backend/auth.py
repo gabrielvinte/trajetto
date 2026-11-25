@@ -34,6 +34,41 @@ DEFAULT_ROLES = {
     "viewer": ("Consulta", ["students.read", "reports.read"]),
 }
 
+# Políticas por endpoint, nunca pelo prefixo da URL ou por um blueprint inteiro.
+# Rotas novas, inclusive aliases fora de /api, ficam fechadas até serem revisadas.
+PUBLIC_ENDPOINTS = frozenset(
+    {
+        "static",
+        "pages.index",
+        "health",
+        "auth.get_session",
+        "google_auth.start_google",
+        "google_auth.google_callback",
+    }
+)
+ENDPOINT_PERMISSIONS = {
+    "auth.logout": (),
+    "auth.users": ("users.manage",),
+    "auth.create_user": ("users.manage",),
+    "auth.update_user": ("users.manage",),
+    "auth.roles": ("roles.manage",),
+    "auth.create_role": ("roles.manage",),
+    "auth.update_role": ("roles.manage",),
+    "auth.audit": ("users.manage",),
+    "alunos.get_students": ("students.read",),
+    "alunos.get_student": ("students.read",),
+    "alunos.get_student_pdf": ("reports.export", "students.read"),
+    "alunos.delete_student": ("students.delete",),
+    "alunos.save_student": ("students.write",),
+    "analises.create_analysis_route": ("analysis.run",),
+    "analises.analysis_status": ("analysis.run",),
+    "analises.latest_analysis_status": ("analysis.run",),
+    "analises.clear_status": ("analysis.run",),
+    "relatorios.get_relatorio": ("reports.read",),
+    "relatorios.export_egresso_pdf": ("reports.export", "students.read"),
+    "relatorios.export_relatorio_pdf": ("reports.export", "reports.read"),
+}
+
 
 class AccessError(ValueError):
     def __init__(self, message, status=400, code="INVALID_REQUEST"):
@@ -596,8 +631,6 @@ def init_access(app):
     def protect_api():
         if request.routing_exception:
             return None
-        if not request.path.startswith("/api/"):
-            return None
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             expected = session.get("csrf_token", "")
             supplied = request.headers.get("X-CSRF-Token", "")
@@ -624,37 +657,21 @@ def init_access(app):
                     403,
                     "CSRF_INVALID",
                 )
-        public = {"auth.get_session", "google_auth.start_google", "google_auth.google_callback"}
-        if request.endpoint in public:
+        if request.endpoint in PUBLIC_ENDPOINTS:
             return None
         user = current_user()
         if not user:
             raise AccessError("Entre na sua conta para continuar.", 401, "LOGIN_REQUIRED")
-        rules = {
-            "alunos.get_students": "students.read",
-            "alunos.get_student": "students.read",
-            "alunos.get_student_pdf": ("reports.export", "students.read"),
-            "alunos.delete_student": "students.delete",
-            "alunos.save_student": "students.write",
-            "analises.create_analysis_route": "analysis.run",
-            "analises.analysis_status": "analysis.run",
-            "analises.latest_analysis_status": "analysis.run",
-            "analises.clear_status": "analysis.run",
-            "relatorios.get_relatorio": "reports.read",
-            "relatorios.export_egresso_pdf": ("reports.export", "students.read"),
-            "relatorios.export_relatorio_pdf": ("reports.export", "reports.read"),
-        }
-        if request.endpoint in rules:
-            required = rules[request.endpoint]
-            required = (required,) if isinstance(required, str) else required
-            if not user["is_owner"] and any(
-                permission not in user["permissions"] for permission in required
-            ):
-                raise AccessError(
-                    "Esta ação não está disponível para o seu cargo.",
-                    403,
-                    "FORBIDDEN",
-                )
-        elif request.blueprint != "auth":
+        required = ENDPOINT_PERMISSIONS.get(request.endpoint)
+        if required is None:
             raise AccessError("Esta função não está disponível para sua conta.", 403, "FORBIDDEN")
+        if not user["is_owner"] and any(
+            permission in MANAGEMENT or permission not in user["permissions"]
+            for permission in required
+        ):
+            raise AccessError(
+                "Esta ação não está disponível para o seu cargo.",
+                403,
+                "FORBIDDEN",
+            )
         return None

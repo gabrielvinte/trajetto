@@ -33,6 +33,10 @@ Nenhum sistema oferece segurança absoluta. Os controles abaixo foram implementa
 
 A revisão e os testes de ataque estão descritos em [AUDITORIA_APPSEC_2026-11-12.md](AUDITORIA_APPSEC_2026-11-12.md), com severidade, condição de exploração, arquivos afetados e limites de cobertura. O código integral corrigido e os testes foram entregues também em um pacote separado, sem arquivos de ambiente nem dados reais.
 
+## Revisão de rotas de 18/11/2026
+
+A autorização central agora usa endpoints explícitos em toda a aplicação, inclusive fora de `/api/` e dentro do blueprint de autenticação. Rotas sem política são negadas até para o proprietário; rotas administrativas também recebem a conferência central, preservando seus decoradores. Respostas dinâmicas recebem `no-store` independentemente do prefixo da URL. O inventário de rotas, as 64 combinações de permissões e os testes HTTP estão descritos em [AUDITORIA_APPSEC_2026-11-18.md](AUDITORIA_APPSEC_2026-11-18.md). As exceções públicas se limitam à interface de login, arquivos estáticos, bootstrap/OAuth e saúde mínima; elas não autorizam acesso à base.
+
 ## Verificações
 
 Os testes de identidade usam tokens RSA assinados e a validação criptográfica real da biblioteca Google Auth. Cobrem assinatura adulterada, emissor/público incorretos, expiração, nonce inválido, identidade não autorizada, callback em outro navegador, repetição de callback e suspensão. O provedor HTTP e os certificados são simulados; credenciais reais e a conta Google da instituição ainda precisam ser validadas no ambiente local.

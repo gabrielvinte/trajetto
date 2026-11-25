@@ -33,6 +33,7 @@ interface AnalysisPageProps {
 }
 
 function statusFromStudent(student: StudentRecord): AnalysisStatus {
+  const sourceSummary = student.raw_data?.fontes;
   return {
     running: false,
     status: "completed",
@@ -40,9 +41,12 @@ function statusFromStudent(student: StudentRecord): AnalysisStatus {
     progress: "",
     extracted_content: student.extracted_content || null,
     raw_data: student.raw_data || {},
-    source_discovery: Object.fromEntries(
-      (student.networks || []).map((name) => [name, { encontrado: true }]),
-    ),
+    source_discovery:
+      sourceSummary && typeof sourceSummary === "object" && !Array.isArray(sourceSummary)
+        ? (sourceSummary as AnalysisStatus["source_discovery"])
+        : Object.fromEntries(
+            (student.networks || []).map((name) => [name, { encontrado: true }]),
+          ),
     student_data: {
       name: student.student_name || "",
       email: student.student_email || "",
@@ -194,6 +198,13 @@ export function AnalysisPage({
   }
 
   function resultPayload() {
+    if (status?.analysis_id && status.source_payload_available) {
+      return {
+        analysis_id: status.analysis_id,
+        id: loadedStudent?.id || undefined,
+        remote_id: loadedStudent?.remote_id || undefined,
+      };
+    }
     const result = status?.student_data;
     const networkUrls = result?.network_urls || {};
     return {
@@ -242,7 +253,10 @@ export function AnalysisPage({
     setExporting(true);
     setErrors([]);
     try {
-      const blob = await trajettoApi.analysisPdf(resultPayload());
+      const blob =
+        !status.analysis_id && loadedStudent?.id
+          ? await trajettoApi.studentPdf(loadedStudent.id)
+          : await trajettoApi.analysisPdf(resultPayload());
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;

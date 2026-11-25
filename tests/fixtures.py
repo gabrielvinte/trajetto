@@ -3,6 +3,8 @@ import json
 
 import requests
 
+from backend.followup import empty_answers
+
 STUDENT = {
     "name": "Pessoa Teste",
     "course": "Sistemas de Informação",
@@ -13,11 +15,20 @@ SOURCES = {
     "LinkedIn": {
         "cargo": "Desenvolvedor",
         "descricao": 'Texto com aspas: "sistemas" e acentuação.',
+        "fullPositions": [
+            {
+                "title": "Desenvolvedor",
+                "companyName": "Empresa Teste",
+                "isCurrent": True,
+                "start": {"year": 2023},
+            }
+        ],
     },
     "Lattes": {"formacao": [{"curso": "Sistemas de Informação", "ano": 2022}]},
 }
 ANALYSIS = {
     "nome": "Pessoa Teste",
+    "respostas_acompanhamento": empty_answers(),
     "cargo_atual": "Desenvolvedor",
     "empresa_atual": "Empresa Teste",
     "localizacao": "",

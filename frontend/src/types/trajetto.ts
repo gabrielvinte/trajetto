@@ -34,9 +34,35 @@ export interface EvidenceItem {
   fonte?: string;
   campo?: string;
   descricao?: string;
+  url?: string;
+  rotulo?: string;
+}
+
+export interface FollowupEvidence {
+  fonte: string;
+  campo: string;
+  trecho: string;
+  url?: string;
+  rotulo?: string;
+}
+
+export interface FollowupAnswer {
+  pergunta: string;
+  resposta: string;
+  observacao: string;
+  evidencias: FollowupEvidence[];
 }
 
 export interface ExtractedContent {
+  respostas_acompanhamento?: Record<string, FollowupAnswer>;
+  acompanhamento_versao?: number;
+  consulta_fontes_em?: string;
+  modalidade_profissional?: string;
+  desenvolvimento_profissional?: string;
+  registro_profissional?: string;
+  situacao_pos_graduacao?: string;
+  primeiro_emprego?: string;
+  ano_primeiro_emprego_calculado?: number | null;
   nome?: string;
   cargo_atual?: string;
   empresa_atual?: string;
@@ -65,6 +91,7 @@ export interface ExtractedContent {
   limitacoes?: string[];
   redes_analisadas?: string[];
   tipo_organizacao_atual?: string;
+  sugestao_organizacao?: { empresa: string; tipo: string };
   [key: string]: unknown;
 }
 
@@ -121,6 +148,7 @@ export interface AnalysisStatus {
   error?: string | null;
   student_data?: StudentInfo;
   raw_data?: Record<string, unknown> | null;
+  source_payload_available?: boolean;
   source_discovery?: Record<string, SourceDiscoveryItem>;
   extracted_content?: ExtractedContent | null;
   created_at?: string;

@@ -70,6 +70,10 @@ O Trajetto fornece evidências para a autoavaliação institucional conduzida pe
 
 A base local usa `data/alunos_local.json` com gravação atômica e bloqueio entre processos. Supabase é opcional e exige configuração e política de acesso próprias. Quando a base compartilhada falha, a interface informa que exibe a cópia local; os conjuntos não são somados.
 
+As novas coletas guardam o JSON original do ScriptLattes e os dados recebidos da LinkdAPI na cópia local. O agente recebe uma seleção do Lattes para limitar o tamanho do prompt. Ao reabrir um relatório compartilhado, a aplicação recupera as fontes da cópia local quando ela corresponde à mesma versão. Para disponibilizar as fontes entre instalações, confirme que as políticas de acesso à tabela protegem esses dados, adicione uma coluna `raw_data jsonb` à tabela configurada e defina `SUPABASE_STORE_RAW_DATA=true` no servidor. A opção é desativada por padrão e vale para os próximos salvamentos. Relatórios antigos que perderam dados antes de salvar precisam de nova coleta para recuperar esses campos.
+
+As análises integram os dados verificáveis do acompanhamento a um relatório descritivo, com detalhes de atuação, trajetória, formação e registro profissional. Fontes e evidências ficam reunidas no apêndice. Perguntas de opinião e intenção ficam fora da análise automática. Veja os [critérios de acompanhamento](docs/ACOMPANHAMENTO.md), incluindo os limites dos dados públicos e a atualização de análises anteriores.
+
 ## Verificar
 
 ```powershell

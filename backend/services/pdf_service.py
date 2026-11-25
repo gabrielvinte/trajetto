@@ -4,7 +4,7 @@ import html
 import io
 import re
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from reportlab.lib import colors
@@ -12,9 +12,16 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from backend.analysis import normalize_followup
+from backend.followup import (
+    evidence_label,
+    followup_summary,
+    ground_followup,
+    organization_suggestion,
+)
+from backend.google_research import SOURCE, public_source_url
 
 PAGE_WIDTH, _ = A4
 MARGIN_X = 18 * mm
@@ -61,6 +68,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             textColor=colors.HexColor("#172033"),
             spaceBefore=12,
             spaceAfter=7,
+            keepWithNext=True,
         ),
         "body": ParagraphStyle(
             "TrajettoBody",
@@ -76,6 +84,15 @@ def _styles() -> dict[str, ParagraphStyle]:
             fontSize=8,
             leading=11,
             textColor=colors.HexColor("#687083"),
+        ),
+        "item_title": ParagraphStyle(
+            "TrajettoItemTitle",
+            parent=base["BodyText"],
+            fontSize=9.3,
+            leading=14,
+            textColor=colors.HexColor("#31384A"),
+            spaceAfter=5,
+            keepWithNext=True,
         ),
         "label": ParagraphStyle(
             "TrajettoLabel",
@@ -130,9 +147,19 @@ def _filename(name: str, prefix: str) -> str:
 
 def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
     content = normalize_followup(payload.get("extracted_content") or {})
+    if content.get("respostas_acompanhamento"):
+        content = ground_followup(content, payload.get("raw_data") or {}, payload)
+    elif content:
+        content["conclusao_institucional"] = followup_summary(content)
     name = payload.get("student_name") or content.get("nome") or "Egresso"
     course = payload.get("course") or content.get("curso_institucional") or content.get("formacao")
     graduation_year = payload.get("graduation_year") or content.get("ano_formacao_institucional")
+    suggestion = organization_suggestion(content)
+    organization_type = (
+        f"{suggestion['tipo']} (sugerida pelo agente, sem fonte confirmada)"
+        if suggestion
+        else content.get("tipo_organizacao_atual")
+    )
     styles = _styles()
 
     buffer = io.BytesIO()
@@ -156,8 +183,9 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
             [
                 ("Egresso", name),
                 ("Curso no CEST", course),
-                ("Ano de formação", graduation_year),
+                ("Ano de formação no cadastro", graduation_year),
                 ("Situação profissional", content.get("situacao_profissional_atual")),
+                ("Tipo de organização", organization_type),
                 ("Cargo atual", content.get("cargo_atual")),
                 ("Empresa atual", content.get("empresa_atual")),
                 ("Área de atuação", content.get("area_atuacao")),
@@ -168,6 +196,29 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
         Spacer(1, 4 * mm),
     ]
 
+    if content.get("consulta_fontes_em"):
+        collected_at = str(content["consulta_fontes_em"])
+        try:
+            timestamp = datetime.fromisoformat(collected_at)
+            if timestamp.tzinfo is not None:
+                collected_at = timestamp.astimezone(timezone(timedelta(hours=-3))).strftime(
+                    "%d/%m/%Y às %H:%M (UTC-03:00)"
+                )
+        except ValueError:
+            pass
+        story.append(
+            Paragraph(
+                f"Fontes consultadas em {_esc(collected_at)}.",
+                styles["small"],
+            )
+        )
+    if not content.get("acompanhamento_versao"):
+        story.append(
+            Paragraph(
+                "Relatório gerado com critérios anteriores. Atualize a análise para revisar as informações e suas evidências.",
+                styles["body"],
+            )
+        )
     _section(story, "Síntese da trajetória", styles)
     story.append(
         Paragraph(
@@ -179,20 +230,33 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
         )
     )
 
-    _section(story, "Inserção profissional", styles)
     story.append(
-        _info_table(
+        KeepTogether(
             [
-                ("Situação atual", content.get("situacao_profissional_atual")),
-                ("Momento de inserção", content.get("momento_insercao_profissional")),
-                ("Primeiro emprego identificado", content.get("primeiro_emprego")),
-                (
-                    "Ano do primeiro emprego",
-                    content.get("ano_primeiro_emprego_calculado")
-                    or content.get("ano_primeiro_emprego"),
+                Paragraph("Inserção profissional", styles["section"]),
+                _info_table(
+                    [
+                        ("Situação atual", content.get("situacao_profissional_atual")),
+                        ("Modalidade de atuação", content.get("modalidade_profissional")),
+                        *(
+                            ([("Dedicação informada", content["regime_trabalho"])])
+                            if content.get("regime_trabalho")
+                            else []
+                        ),
+                        (
+                            "Primeiro registro e graduação",
+                            content.get("momento_insercao_profissional"),
+                        ),
+                        ("Primeiro emprego identificado", content.get("primeiro_emprego")),
+                        (
+                            "Ano do primeiro emprego",
+                            content.get("ano_primeiro_emprego_calculado")
+                            or content.get("ano_primeiro_emprego"),
+                        ),
+                    ],
+                    styles,
                 ),
-            ],
-            styles,
+            ]
         )
     )
     story.append(Spacer(1, 2 * mm))
@@ -241,6 +305,8 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
     )
 
     _section(story, "Trajetória profissional", styles)
+    if content.get("desenvolvimento_profissional"):
+        story.append(Paragraph(_esc(content["desenvolvimento_profissional"]), styles["body"]))
     history = content.get("historico_profissional") or []
     if not history:
         story.append(
@@ -257,7 +323,7 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
             )
             period = _txt(item.get("periodo"), "")
             duration = _txt(item.get("duracao_aproximada"), "")
-            story.append(Paragraph(f"<b>{_esc(title)}</b>", styles["body"]))
+            story.append(Paragraph(f"<b>{_esc(title)}</b>", styles["item_title"]))
             if period or duration:
                 story.append(
                     Paragraph(
@@ -285,8 +351,18 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
             if part
         )
         story.append(Paragraph(f"- {_esc(formation)}", styles["body"]))
+        if item.get("periodo"):
+            story.append(Paragraph(_esc(item["periodo"]), styles["small"]))
+        if item.get("descricao"):
+            story.append(Paragraph(_esc(item["descricao"]), styles["body"]))
+    if content.get("situacao_pos_graduacao"):
+        story.append(
+            Paragraph(
+                f"<b>Pós-graduação:</b> {_esc(content['situacao_pos_graduacao'])}", styles["body"]
+            )
+        )
     if isinstance(content.get("cursos_complementares"), list):
-        story.append(Paragraph("<b>Cursos complementares:</b>", styles["body"]))
+        story.append(Paragraph("<b>Cursos complementares:</b>", styles["item_title"]))
         story.extend(
             _bullets(
                 content["cursos_complementares"],
@@ -294,13 +370,24 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
                 "A coleta do LinkedIn não retornou cursos complementares.",
             )
         )
-    story.append(Paragraph("<b>Certificações:</b>", styles["body"]))
+    story.append(Paragraph("<b>Certificações:</b>", styles["item_title"]))
     story.extend(
         _bullets(content.get("certificacoes"), styles, "Nenhuma certificação identificada.")
     )
     story.append(
         Paragraph(
             f"<b>Estudos após a graduação:</b> {_esc(content.get('continuidade_formativa'), 'As fontes consultadas não documentam estudos após a graduação.')}",
+            styles["body"],
+        )
+    )
+
+    _section(story, "Registro profissional", styles)
+    story.append(
+        Paragraph(
+            _esc(
+                content.get("registro_profissional"),
+                "As fontes consultadas não documentam inscrição em conselho profissional.",
+            ),
             styles["body"],
         )
     )
@@ -326,6 +413,43 @@ def build_egresso_pdf(payload: dict[str, Any]) -> tuple[bytes, str]:
     story.extend(
         _bullets(content.get("limitacoes"), styles, "Nenhuma limitação relevante registrada.")
     )
+    citations = []
+    seen = set()
+    for answer in (content.get("respostas_acompanhamento") or {}).values():
+        for item in answer.get("evidencias") or []:
+            label = item.get("rotulo") or evidence_label(item["campo"])
+            key = (item["fonte"], label, item["trecho"])
+            if key not in seen:
+                seen.add(key)
+                citations.append(
+                    (
+                        item["fonte"],
+                        label,
+                        item["trecho"],
+                        item.get("url"),
+                    )
+                )
+    for item in content.get("evidencias") or []:
+        label = evidence_label(item.get("campo") or "")
+        key = (item.get("fonte"), label, item.get("descricao"))
+        if key not in seen:
+            seen.add(key)
+            citations.append((item.get("fonte"), label, item.get("descricao"), None))
+    if citations:
+        _section(story, "Evidências documentadas", styles)
+        by_source = {}
+        for source, label, quote, url in citations:
+            subject = _esc(label)
+            if source == SOURCE and (url := public_source_url(url)):
+                subject = (
+                    f'<link href="{html.escape(url, quote=True)}" color="#1d4ed8">{subject}</link>'
+                )
+            by_source.setdefault(source, []).append(f"<b>{subject}:</b> {_esc(quote)}")
+        for source, excerpts in by_source.items():
+            story.append(
+                Paragraph(f"<b>{_esc(source)}.</b> " + "; ".join(excerpts), styles["small"])
+            )
+            story.append(Spacer(1, 2 * mm))
 
     doc.build(story)
     return buffer.getvalue(), _filename(name, "trajetto")
